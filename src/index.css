@@ -1,0 +1,489 @@
+:root{
+  /* Soft, muted pastel palette (Scandinavian-toy-shelf inspired, à la Toca
+     Boca) — gentle on young eyes, still cheerful and easy to tell apart. */
+  --sky-top:#CFEFFC;
+  --sky-bottom:#AEE0F5;
+  --jungle:#A6E6C6;
+  --jungle-dark:#6FCB9E;
+  --jungle-deep:#4FAE81;
+  --jungle-text:#2F8A63; /* deep enough for legible headings; --jungle-dark stays pastel for surfaces */
+  --sun:#FFE9A8;
+  --sun-dark:#FFCE73;
+  --coral:#FFC2B4;
+  --coral-dark:#F5987F;
+  --violet:#D6CCFF;
+  --violet-dark:#B3A3FF;
+  --ink:#4A5A55;
+  --cream:#FFFBF2;
+  --cream-dark:#FFF3D9;
+  --paper:#FFFDF9;
+  --card:#FFFFFF;
+  --shadow: rgba(74,90,85,.16);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+#root{min-height:100vh;}
+body{
+  background:
+    radial-gradient(circle at 18% 8%, #FFF7DE 0%, rgba(255,246,201,0) 32%),
+    linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 62%, var(--jungle-dark) 100%);
+  font-family:'Kanit', 'Segoe UI', sans-serif;
+  color:var(--ink);
+  min-height:100vh;
+}
+h1,h2,h3{font-family:'Mali','Kanit',sans-serif; text-wrap:balance; margin:0;}
+button{font-family:inherit;}
+.world{
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:max(18px, calc(env(safe-area-inset-top) + 8px)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  position:relative;
+  overflow:hidden;
+}
+.world::before{
+  content:"";
+  position:fixed;
+  left:0; right:0; bottom:0; height:38vh;
+  background:
+    radial-gradient(circle at 12% 30%, var(--jungle) 0 20%, transparent 21%),
+    radial-gradient(circle at 32% 15%, var(--jungle) 0 24%, transparent 25%),
+    radial-gradient(circle at 68% 22%, var(--jungle) 0 22%, transparent 23%),
+    radial-gradient(circle at 88% 12%, var(--jungle) 0 26%, transparent 27%),
+    linear-gradient(180deg, transparent, var(--jungle-dark) 45%);
+  opacity:.9;
+  pointer-events:none;
+  z-index:0;
+}
+.world::after{
+  content:"☀️";
+  position:fixed;
+  top:6vh; right:8vw;
+  font-size:56px;
+  filter:drop-shadow(0 6px 14px rgba(240,165,0,.5));
+  z-index:0;
+}
+.stage{
+  position:relative;
+  z-index:1;
+  width:min(430px, 100%);
+  height:min(860px, 96vh);
+  background:linear-gradient(180deg, var(--cream) 0%, var(--cream-dark) 100%);
+  border-radius:36px;
+  box-shadow:0 24px 60px var(--shadow), 0 0 0 10px rgba(255,255,255,.35);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  border:3px solid rgba(255,255,255,.6);
+}
+.topbar{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:14px 16px 10px;
+  background:linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0));
+}
+.icon-btn{
+  border:none;
+  background:var(--card);
+  width:44px; height:44px;
+  border-radius:16px;
+  font-size:22px;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 4px 0 rgba(74,90,85,.13);
+  cursor:pointer;
+}
+.icon-btn:active{transform:translateY(3px); box-shadow:none;}
+.icon-btn[hidden]{display:none;}
+.topbar-title{
+  font-family:'Mali',sans-serif;
+  font-weight:800;
+  font-size:22px;
+  color:var(--ink);
+}
+.topbar-spacer{flex:1;}
+.lang-btn{font-family:'Kanit',sans-serif; font-weight:700; font-size:14px; width:auto; padding:0 12px;}
+.app{
+  flex:1 1 auto;
+  overflow-y:auto;
+  overflow-x:hidden;
+  position:relative;
+  padding:6px 18px 22px;
+  -webkit-overflow-scrolling:touch;
+}
+.icon-inline{width:1em; height:1em; vertical-align:-0.15em;}
+
+/* ---------- buttons ---------- */
+.btn{
+  border:none;
+  border-radius:20px;
+  padding:14px 22px;
+  font-family:'Kanit',sans-serif;
+  font-weight:600;
+  font-size:17px;
+  cursor:pointer;
+  color:var(--ink);
+  box-shadow:0 5px 0 rgba(74,90,85,.16);
+}
+.btn:active{transform:translateY(4px); box-shadow:none;}
+.btn:focus-visible{outline:3px solid #fff; outline-offset:2px;}
+.btn-sun{background:linear-gradient(180deg, var(--sun), var(--sun-dark)); color:var(--ink);}
+.btn-coral{background:linear-gradient(180deg, var(--coral), var(--coral-dark));}
+.btn-jungle{background:linear-gradient(180deg, #7FD9AE, var(--jungle-dark));}
+.btn-violet{background:linear-gradient(180deg, var(--violet), var(--violet-dark));}
+.btn-sky{background:linear-gradient(180deg, #BFE8FA, #6FC6E8);}
+.btn-ghost{background:var(--card); color:var(--ink); box-shadow:0 5px 0 rgba(74,90,85,.13);}
+
+/* ---------- menu ---------- */
+.menu-hero{
+  text-align:center;
+  padding:10px 4px 6px;
+}
+.menu-hero .peek{
+  display:flex; justify-content:center; gap:8px; margin-bottom:4px;
+}
+.menu-hero .peek svg{width:56px; height:56px;}
+.menu-hero p{margin:6px 0 0; font-family:'Mali',sans-serif; font-size:19px; font-weight:700; color:var(--jungle-text);}
+.tiles{
+  margin-top:16px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+}
+.tile{
+  grid-column:span 1;
+  border:none;
+  border-radius:26px;
+  padding:18px 10px 14px;
+  display:flex; flex-direction:column; align-items:center; gap:8px;
+  color:var(--ink);
+  cursor:pointer;
+  box-shadow:0 6px 0 rgba(74,90,85,.16);
+  min-height:128px;
+  justify-content:center;
+}
+.tile:active{transform:translateY(5px); box-shadow:none;}
+.tile:focus-visible{outline:3px solid #fff; outline-offset:3px;}
+.tile .emoji{font-size:52px; line-height:1;}
+.tile .label{font-family:'Mali',sans-serif; font-weight:700; font-size:15px;}
+.tile-match{background:linear-gradient(160deg,#FFC9BC,var(--coral));}
+.tile-jigsaw{background:linear-gradient(160deg,#FFE9B8,var(--sun));}
+.tile-draw{background:linear-gradient(160deg,#E0D8FF,var(--violet));}
+.tile-shop{background:linear-gradient(160deg,#9BEAC7,var(--jungle));}
+.tile-pet{background:linear-gradient(160deg,#FFCFC5,var(--coral));}
+.tile-body{background:linear-gradient(160deg,#BEEBFF,var(--sky-bottom));}
+
+/* ---------- memory match ---------- */
+.match-grid{
+  display:grid;
+  grid-template-columns:repeat(3, 1fr);
+  gap:10px;
+  margin-top:10px;
+}
+.mcard{
+  aspect-ratio:1/1;
+  border-radius:18px;
+  border:none;
+  background:linear-gradient(160deg,#9BEAC7,var(--jungle));
+  box-shadow:0 5px 0 rgba(74,90,85,.16);
+  display:flex; align-items:center; justify-content:center;
+  font-size:30px;
+  cursor:pointer;
+  position:relative;
+  color:var(--ink);
+}
+.mcard .back-mark{font-size:30px; opacity:.7;}
+.mcard.flipped{background:var(--card); box-shadow:0 3px 0 rgba(74,90,85,.08) inset;}
+.mcard.matched{background:linear-gradient(160deg,#FFF0C9,var(--sun)); animation:pop .35s ease;}
+.mcard svg{width:60%; height:60%;}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.14)}100%{transform:scale(1)}}
+.mcard.wrong{animation:shake .4s ease;}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* ---------- jigsaw ---------- */
+.jig-controls{display:flex; flex-direction:column; gap:8px; margin:8px 0 14px; height:100%; overflow:hidden;}
+.jig-row{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; flex:0 0 auto;}
+.pic-row-wrap{
+  display:grid; grid-template-columns:repeat(2, 1fr); gap:10px;
+  padding:0 0 10px; flex:1 1 auto; overflow-y:auto; align-content:start; min-height:80px;
+}
+.chip{
+  border:none; border-radius:16px; padding:8px 14px;
+  background:var(--card); font-weight:600; font-size:14px; color:var(--ink);
+  box-shadow:0 4px 0 rgba(74,90,85,.13); cursor:pointer;
+}
+.chip.active{background:linear-gradient(160deg,#FFE9B8,var(--sun-dark));}
+.chip-cat{display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 12px 6px; min-width:56px;}
+.chip-cat-icon{font-size:26px; line-height:1;}
+.chip-cat-label{font-size:10px; font-weight:600; opacity:.8;}
+.chip-size{display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 16px;}
+.chip-size-grid{display:grid; gap:3px; width:30px; height:30px;}
+.chip-size-grid span{background:var(--ink); opacity:.55; border-radius:3px;}
+.chip-size.active .chip-size-grid span{opacity:.85;}
+.chip-size-label{font-size:11px; font-weight:600; opacity:.8;}
+.jig-cat-grid{
+  display:grid; grid-template-columns:repeat(2, 1fr); gap:10px;
+  overflow-y:auto; align-content:start; flex:1 1 auto;
+}
+.chip-cat-big{
+  aspect-ratio:1.15/1; border-radius:24px; border:none; background:var(--card);
+  box-shadow:0 4px 0 rgba(74,90,85,.13); cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+}
+.chip-cat-big-icon{font-size:52px; line-height:1;}
+.chip-cat-big-label{font-size:16px; font-weight:700; color:var(--ink);}
+.chip-pic{width:100%; aspect-ratio:1/1; padding:8px; border-radius:24px; box-shadow:0 4px 0 rgba(74,90,85,.13); border:none; background:var(--card); cursor:pointer; display:flex; align-items:center; justify-content:center;}
+.chip-pic img,.chip-pic svg{width:82%; height:82%; border-radius:18px; display:block; object-fit:contain;}
+.chip-pic.active{outline:4px solid var(--sun-dark);}
+.jig-board{
+  display:grid;
+  gap:4px;
+  margin:0 auto 14px;
+  background:var(--jungle-dark);
+  padding:4px;
+  border-radius:14px;
+}
+.jig-slot{
+  border-radius:8px;
+  background:rgba(255,255,255,.45);
+  outline:2px dashed rgba(74,90,85,.35);
+  outline-offset:-2px;
+  position:relative;
+}
+.jig-slot.filled{outline:none; animation:pop .3s ease;}
+.jig-slot.wrong{animation:shake .35s ease;}
+.jig-tray{
+  display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+  padding:10px; background:rgba(255,255,255,.5); border-radius:16px; min-height:70px;
+}
+.jig-piece{
+  border-radius:8px; border:none; cursor:grab; position:relative;
+  box-shadow:0 4px 0 rgba(74,90,85,.13);
+  touch-action:none;
+  will-change:transform;
+}
+.jig-piece.dragging{
+  cursor:grabbing; box-shadow:0 12px 20px rgba(74,90,85,.22); z-index:50;
+}
+.jig-piece.placed{ cursor:default; box-shadow:none; }
+.jig-change-pic{ display:block; margin:0 auto 10px; }
+
+/* ---------- draw ---------- */
+/* Canvas + a narrow right-hand sidebar sit side by side, both filling the
+   full height so no vertical toolbar row ever pushes the canvas down or
+   forces the page to scroll. The sidebar scrolls on its own (rare — it's
+   sized to fit everything without needing to) if a small screen can't
+   fit every control at once. */
+.draw-page{display:flex; flex-direction:row; gap:8px; height:100%; overflow:hidden;}
+.draw-canvas-wrap{
+  position:relative; border-radius:20px; overflow:hidden; box-shadow:0 4px 0 rgba(74,90,85,.13);
+  touch-action:none; background:var(--paper);
+  flex:1 1 auto; min-width:120px;
+}
+.draw-canvas-wrap canvas{display:block; width:100%; height:100%; touch-action:none;}
+.draw-bg-canvas{position:absolute; inset:0; z-index:0;}
+.draw-fg-canvas{position:relative; z-index:1;}
+.draw-sidebar{
+  flex:0 0 auto; width:52px; display:flex; flex-direction:column; align-items:center;
+  gap:5px; overflow-y:auto; padding:2px 0;
+}
+.side-btn{
+  flex:0 0 auto; width:44px; height:44px; border-radius:13px; border:none;
+  background:var(--card); box-shadow:0 4px 0 rgba(74,90,85,.13); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+.side-btn.active{outline:3px solid var(--sun-dark);}
+.brush-dot{display:block; border-radius:50%; background:var(--ink);}
+.side-divider{flex:0 0 auto; width:36px; height:1px; background:rgba(74,90,85,.18); margin:2px 0;}
+.side-colors{flex:0 0 auto; display:flex; flex-direction:column; gap:5px; align-items:center;}
+.side-swatch{
+  flex:0 0 auto; width:24px; height:24px; border-radius:50%; border:2px solid #fff;
+  box-shadow:0 3px 0 rgba(74,90,85,.13); cursor:pointer;
+}
+.side-swatch.active{outline:3px solid var(--ink); outline-offset:2px;}
+.tool-row{display:flex; gap:8px; justify-content:center; flex-wrap:wrap;}
+.sticker-sheet-scrim{
+  position:absolute; inset:0; background:rgba(74,90,85,.35);
+  display:flex; align-items:flex-end; justify-content:center; z-index:25;
+}
+.sticker-sheet{
+  background:var(--paper); width:100%; max-height:85%;
+  border-radius:26px 26px 0 0; padding:16px 16px 10px;
+  display:flex; flex-direction:column; gap:10px;
+  box-shadow:0 -10px 30px rgba(74,90,85,.22);
+}
+.sticker-sheet-header{display:flex; align-items:center; justify-content:space-between; flex:0 0 auto;}
+.sticker-sheet-title{font-family:'Mali',sans-serif; font-weight:800; font-size:19px; color:var(--jungle-text);}
+.sticker-sheet-cats{flex:0 0 auto;}
+.sticker-sheet-grid{
+  display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+  overflow-y:auto; padding:4px 2px 12px; flex:1 1 auto; min-height:0;
+  scrollbar-width:none;
+}
+.sticker-sheet-grid::-webkit-scrollbar{display:none;}
+.chip-stamp{width:88px; height:88px; padding:6px; border-radius:20px; box-shadow:0 4px 0 rgba(74,90,85,.13); border:none; background:var(--card); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:52px;}
+.chip-stamp.active{outline:4px solid var(--sun-dark);}
+.bg-sheet-grid{
+  display:grid; grid-template-columns:repeat(3, 1fr); gap:14px;
+  overflow-y:auto; padding:4px 4px 28px;
+  scrollbar-width:none; /* a visible scrollbar would reserve width and narrow every column */
+  /* Without an explicit flex-basis, a flex child only shrinks to fit —
+     it never grows, so on a short viewport it can end up sized purely by
+     its own content and the trailing padding gets clipped instead of
+     staying visible as reachable scroll space. flex:1 1 auto + min-height:0
+     (the classic flex-column overflow fix) makes it fill exactly the
+     remaining sheet height instead. */
+  flex:1 1 auto; min-height:0;
+}
+/* A mouse/trackpad ("fine" pointer) means a desktop browser, not a phone —
+   the fixed-width phone-frame stage renders the same physical size either
+   way, but desktop browser chrome tends to leave a shorter, wider window
+   for it, where 3 big columns crowd more than 4 smaller ones do. */
+@media (pointer: fine) {
+  .bg-sheet-grid{ grid-template-columns:repeat(4, 1fr); gap:10px; }
+}
+.bg-sheet-grid::-webkit-scrollbar{display:none;}
+.chip-bg{
+  aspect-ratio:1/1; border-radius:14px; border:none; padding:0; overflow:hidden;
+  box-shadow:0 4px 0 rgba(74,90,85,.13); cursor:pointer; background:var(--card);
+}
+.chip-bg img{width:100%; height:100%; object-fit:cover; object-position:top; display:block;}
+.chip-bg.active{outline:4px solid var(--sun-dark);}
+.chip-bg-plain{display:flex; align-items:center; justify-content:center; background:var(--paper);}
+
+/* ---------- shop ---------- */
+.shop-dots{display:flex; justify-content:center; gap:6px; margin:6px 0 10px;}
+.dot{width:12px; height:12px; border-radius:50%; background:rgba(74,90,85,.16);}
+.dot.done{background:var(--sun-dark);}
+.shop-customer{
+  display:flex; flex-direction:column; align-items:center; gap:2px; margin-bottom:14px;
+  position:relative;
+}
+/* A soft thinking-cloud, not a button — shows what the customer is craving
+   without looking tappable (a flat pill read as "press me" to kids). */
+.thought-bubble{
+  position:relative;
+  background:#fff;
+  border-radius:50% 50% 46% 46% / 62% 62% 38% 38%;
+  padding:10px 16px;
+  box-shadow:0 6px 14px rgba(74,90,85,.14);
+  display:flex; align-items:center; justify-content:center;
+  margin-top:6px;
+}
+.thought-bubble-emoji{font-size:34px; line-height:1;}
+.thought-bubble-tail{position:absolute; background:#fff; border-radius:50%; box-shadow:0 3px 6px rgba(74,90,85,.1);}
+.thought-bubble-tail.t1{width:16px; height:16px; left:26%; top:-10px;}
+.thought-bubble-tail.t2{width:9px; height:9px; left:18%; top:-20px;}
+.shelf{
+  display:grid; grid-template-columns:repeat(3,1fr); gap:10px;
+}
+/* The slot is the fixed tray/plate — it stays put while only the food
+   glyph inside (.shelf-item) lifts and follows the drag. */
+.shelf-slot{
+  aspect-ratio:1/1; border-radius:18px; background:var(--card);
+  box-shadow:0 5px 0 rgba(74,90,85,.13); position:relative;
+  display:flex; align-items:center; justify-content:center;
+}
+.shelf-slot.chosen{opacity:0; transform:scale(.4); transition:all .35s ease;}
+.shelf-item{
+  border:none; background:none; font-size:52px; cursor:grab; line-height:1;
+  touch-action:none; position:relative; will-change:transform;
+  display:flex; align-items:center; justify-content:center;
+}
+.shelf-item.wrong{animation:shake .35s ease;}
+.dragging-food{cursor:grabbing; background:var(--card); border-radius:14px; box-shadow:0 14px 22px rgba(74,90,85,.24); z-index:50;}
+
+/* ---------- pet ---------- */
+.pet-stage{
+  display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:6px;
+  position:relative;
+}
+.pet-hatch{cursor:pointer; border:none; background:none; padding:0;}
+.pet-avatar{display:flex; align-items:center; justify-content:center;}
+.pet-feed-section{width:100%; display:flex; flex-direction:column; align-items:center; gap:6px;}
+.pet-feed-row{display:flex; gap:8px; justify-content:center; flex-wrap:wrap;}
+/* The slot is the fixed bowl — it stays put while only the food glyph
+   inside (.feed-chip) lifts and follows the drag. */
+.feed-slot{
+  width:56px; height:56px; border-radius:16px; background:var(--card);
+  box-shadow:0 4px 0 rgba(74,90,85,.13); position:relative;
+  display:flex; align-items:center; justify-content:center;
+}
+.feed-chip{
+  border:none; background:none; cursor:grab; touch-action:none;
+  display:flex; align-items:center; justify-content:center; position:relative; will-change:transform;
+}
+.pet-feed-caption{
+  display:flex; align-items:center; gap:6px; font-weight:600; font-size:13px; color:var(--ink);
+}
+.pet-feed-caption .em{font-size:22px;}
+.pet-feed-caption .dots{display:flex; gap:3px;}
+.pet-feed-caption .dots span{width:7px; height:7px; border-radius:50%; background:rgba(74,90,85,.2);}
+.pet-feed-caption .dots span.on{background:var(--coral-dark);}
+.pet-actions{display:flex; gap:8px; justify-content:center; margin-top:4px; flex-wrap:wrap;}
+.pet-action{
+  flex:1 1 90px;
+  border:none; border-radius:20px; padding:12px 6px; color:var(--ink);
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  box-shadow:0 5px 0 rgba(74,90,85,.16); cursor:pointer; font-weight:600; font-size:13px;
+}
+.pet-action .em{font-size:30px;}
+.pet-action .dots{display:flex; gap:3px;}
+.pet-action .dots span{width:7px; height:7px; border-radius:50%; background:rgba(74,90,85,.2);}
+.pet-action .dots span.on{background:var(--ink);}
+.pet-action.done{opacity:.55;}
+.pet-action.play{background:linear-gradient(160deg,#BEEBFF,var(--sky-bottom));}
+.pet-action.hug{background:linear-gradient(160deg,#FFD9E6,#F0AFC9);}
+.floaty{
+  position:absolute; font-size:26px; pointer-events:none;
+  animation:floatUp 1s ease forwards;
+}
+@keyframes floatUp{
+  0%{opacity:1; transform:translate(-50%,0) scale(1);}
+  100%{opacity:0; transform:translate(-50%,-70px) scale(1.3);}
+}
+
+/* ---------- body parts ---------- */
+.body-prompt{
+  text-align:center; margin:4px 0 10px;
+}
+.body-prompt .word{
+  font-family:'Mali',sans-serif; font-weight:800; font-size:28px; color:var(--jungle-text);
+}
+.body-prompt .hint{font-size:34px; display:block; margin-bottom:2px;}
+.body-diagram-wrap{display:flex; justify-content:center;}
+.body-diagram-wrap svg{width:100%; max-width:230px; height:auto;}
+.bpart{cursor:pointer;}
+.bpart-hit{animation:bhit .5s ease;}
+@keyframes bhit{
+  0%{filter:brightness(1);} 40%{filter:brightness(1.5) drop-shadow(0 0 10px #FFCE73);} 100%{filter:brightness(1);}
+}
+.bpart-wrong{animation:shake .35s ease;}
+
+/* ---------- celebration ---------- */
+.celebrate{
+  position:absolute; inset:0; background:rgba(74,90,85,.35);
+  display:flex; align-items:center; justify-content:center; z-index:20;
+  padding:20px;
+}
+.celebrate-card{
+  background:var(--paper); border-radius:26px; padding:26px 22px; text-align:center;
+  box-shadow:0 20px 40px rgba(74,90,85,.22); max-width:320px;
+}
+.celebrate-icons{font-size:34px; margin-bottom:6px;}
+.celebrate-card h2{font-size:24px; color:var(--jungle-text);}
+.celebrate-card p{color:#5C7A70; font-weight:500; margin:8px 0 16px;}
+.celebrate-actions{display:flex; gap:10px; justify-content:center; flex-wrap:wrap;}
+.confetti{
+  position:absolute; top:-10%; width:10px; height:16px; border-radius:3px; opacity:.95;
+  animation:confettiFall linear forwards;
+}
+@keyframes confettiFall{
+  to{transform:translateY(500px) rotate(540deg); opacity:0;}
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001s !important; transition-duration:.001s !important;}
+}
