@@ -22,7 +22,7 @@
 }
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;}
-#root{min-height:100vh;}
+#root{min-height:100vh; min-height:100dvh;}
 body{
   background:
     radial-gradient(circle at 18% 8%, #FFF7DE 0%, rgba(255,246,201,0) 32%),
@@ -30,11 +30,18 @@ body{
   font-family:'Kanit', 'Segoe UI', sans-serif;
   color:var(--ink);
   min-height:100vh;
+  min-height:100dvh;
 }
 h1,h2,h3{font-family:'Mali','Kanit',sans-serif; text-wrap:balance; margin:0;}
 button{font-family:inherit;}
+/* dvh (dynamic viewport height) accounts for the mobile browser's address
+   bar/toolbar showing or hiding — plain vh is based on the LARGEST possible
+   viewport on some mobile browsers, which can make .stage taller than what
+   is actually visible and force the whole page to scroll to fit it. The
+   plain vh rule stays first as a fallback for browsers that don't know dvh. */
 .world{
   min-height:100vh;
+  min-height:100dvh;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -69,6 +76,7 @@ button{font-family:inherit;}
   z-index:1;
   width:min(430px, 100%);
   height:min(860px, 96vh);
+  height:min(860px, 96dvh);
   background:linear-gradient(180deg, var(--cream) 0%, var(--cream-dark) 100%);
   border-radius:36px;
   box-shadow:0 24px 60px var(--shadow), 0 0 0 10px rgba(255,255,255,.35);
@@ -77,7 +85,13 @@ button{font-family:inherit;}
   overflow:hidden;
   border:3px solid rgba(255,255,255,.6);
 }
+/* The app's one persistent theme, behind every screen — not just the menu.
+   .stage's own gradient (above) stays as a fallback color underneath, in
+   case this image is ever missing. .stage already clips to the frame's
+   rounded corners (overflow:hidden), so this needs no radius of its own. */
+.stage-bg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0;}
 .topbar{
+  position:relative; z-index:1;
   flex:0 0 auto;
   display:flex;
   align-items:center;
@@ -102,7 +116,9 @@ button{font-family:inherit;}
   font-weight:800;
   font-size:22px;
   color:var(--ink);
+  text-shadow:0 1px 2px rgba(255,255,255,.85), 0 2px 10px rgba(255,255,255,.6);
 }
+.topbar-title.clickable{cursor:pointer;}
 .topbar-spacer{flex:1;}
 .lang-btn{font-family:'Kanit',sans-serif; font-weight:700; font-size:14px; width:auto; padding:0 12px;}
 .app{
@@ -110,6 +126,7 @@ button{font-family:inherit;}
   overflow-y:auto;
   overflow-x:hidden;
   position:relative;
+  z-index:1;
   padding:6px 18px 22px;
   -webkit-overflow-scrolling:touch;
 }
@@ -141,11 +158,14 @@ button{font-family:inherit;}
   text-align:center;
   padding:10px 4px 6px;
 }
-.menu-hero .peek{
-  display:flex; justify-content:center; gap:8px; margin-bottom:4px;
+.menu-logo{
+  width:84px; height:84px; border-radius:50%; display:block; margin:0 auto;
+  box-shadow:0 6px 14px rgba(74,90,85,.22), 0 0 0 4px rgba(255,255,255,.6);
 }
-.menu-hero .peek svg{width:56px; height:56px;}
-.menu-hero p{margin:6px 0 0; font-family:'Mali',sans-serif; font-size:19px; font-weight:700; color:var(--jungle-text);}
+.menu-hero p{
+  margin:6px 0 0; font-family:'Mali',sans-serif; font-size:19px; font-weight:700; color:var(--jungle-text);
+  text-shadow:0 1px 2px rgba(255,255,255,.85), 0 2px 10px rgba(255,255,255,.6);
+}
 .tiles{
   margin-top:16px;
   display:grid;
@@ -167,13 +187,27 @@ button{font-family:inherit;}
 .tile:active{transform:translateY(5px); box-shadow:none;}
 .tile:focus-visible{outline:3px solid #fff; outline-offset:3px;}
 .tile .emoji{font-size:52px; line-height:1;}
-.tile .label{font-family:'Mali',sans-serif; font-weight:700; font-size:15px;}
-.tile-match{background:linear-gradient(160deg,#FFC9BC,var(--coral));}
-.tile-jigsaw{background:linear-gradient(160deg,#FFE9B8,var(--sun));}
-.tile-draw{background:linear-gradient(160deg,#E0D8FF,var(--violet));}
-.tile-shop{background:linear-gradient(160deg,#9BEAC7,var(--jungle));}
-.tile-pet{background:linear-gradient(160deg,#FFCFC5,var(--coral));}
-.tile-body{background:linear-gradient(160deg,#BEEBFF,var(--sky-bottom));}
+/* A short, wide window cropped to the character's upper half: object-fit
+   cover scales the (roughly square, full-body) source up to fill the
+   width, and object-position:top keeps the crop anchored to the bust
+   instead of centering on the waist. */
+.tile-portrait{
+  display:block; width:104px; height:64px; overflow:hidden; border-radius:14px;
+}
+.tile-portrait img{width:100%; height:100%; object-fit:cover; object-position:top; display:block;}
+/* The tile's own background is translucent now (so the app-wide scene
+   shows through), so the label gets its own solid-enough backing to stay
+   readable regardless of what's behind it. */
+.tile .label{
+  font-family:'Mali',sans-serif; font-weight:700; font-size:15px;
+  background:rgba(255,255,255,.6); padding:2px 10px; border-radius:10px;
+}
+.tile-match{background:linear-gradient(160deg, color-mix(in srgb, #FFC9BC 55%, transparent), color-mix(in srgb, var(--coral) 55%, transparent));}
+.tile-jigsaw{background:linear-gradient(160deg, color-mix(in srgb, #FFE9B8 55%, transparent), color-mix(in srgb, var(--sun) 55%, transparent));}
+.tile-draw{background:linear-gradient(160deg, color-mix(in srgb, #E0D8FF 55%, transparent), color-mix(in srgb, var(--violet) 55%, transparent));}
+.tile-shop{background:linear-gradient(160deg, color-mix(in srgb, #9BEAC7 55%, transparent), color-mix(in srgb, var(--jungle) 55%, transparent));}
+.tile-pet{background:linear-gradient(160deg, color-mix(in srgb, #FFCFC5 55%, transparent), color-mix(in srgb, var(--coral) 55%, transparent));}
+.tile-body{background:linear-gradient(160deg, color-mix(in srgb, #BEEBFF 55%, transparent), color-mix(in srgb, var(--sky-bottom) 55%, transparent));}
 
 /* ---------- memory match ---------- */
 .match-grid{
@@ -182,6 +216,12 @@ button{font-family:inherit;}
   gap:10px;
   margin-top:10px;
 }
+/* Whose turn it is, filling the space below the cards — the active player
+   pops forward and glows, the waiting one steps back and fades. */
+.match-turn-row{display:flex; justify-content:center; align-items:flex-end; gap:24px; margin-top:18px;}
+.match-turn-player{opacity:.4; transform:scale(.88); transition:opacity .25s ease, transform .25s ease;}
+.match-turn-player.active{opacity:1; transform:scale(1.08);}
+.match-turn-player.active .tile-portrait{box-shadow:0 0 0 4px var(--sun-dark), 0 6px 14px rgba(74,90,85,.22);}
 .mcard{
   aspect-ratio:1/1;
   border-radius:18px;
@@ -195,6 +235,7 @@ button{font-family:inherit;}
   color:var(--ink);
 }
 .mcard .back-mark{font-size:30px; opacity:.7;}
+.mcard-back{width:62%; height:62%; object-fit:contain; display:block; pointer-events:none;}
 .mcard.flipped{background:var(--card); box-shadow:0 3px 0 rgba(74,90,85,.08) inset;}
 .mcard.matched{background:linear-gradient(160deg,#FFF0C9,var(--sun)); animation:pop .35s ease;}
 .mcard svg{width:60%; height:60%;}
@@ -215,9 +256,6 @@ button{font-family:inherit;}
   box-shadow:0 4px 0 rgba(74,90,85,.13); cursor:pointer;
 }
 .chip.active{background:linear-gradient(160deg,#FFE9B8,var(--sun-dark));}
-.chip-cat{display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 12px 6px; min-width:56px;}
-.chip-cat-icon{font-size:26px; line-height:1;}
-.chip-cat-label{font-size:10px; font-weight:600; opacity:.8;}
 .chip-size{display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 16px;}
 .chip-size-grid{display:grid; gap:3px; width:30px; height:30px;}
 .chip-size-grid span{background:var(--ink); opacity:.55; border-radius:3px;}
@@ -228,13 +266,21 @@ button{font-family:inherit;}
   overflow-y:auto; align-content:start; flex:1 1 auto;
 }
 .chip-cat-big{
-  aspect-ratio:1.15/1; border-radius:24px; border:none; background:var(--card);
+  aspect-ratio:1.15/1; border-radius:24px; border:none;
+  background:color-mix(in srgb, var(--card) 55%, transparent);
   box-shadow:0 4px 0 rgba(74,90,85,.13); cursor:pointer;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
 }
-.chip-cat-big-icon{font-size:52px; line-height:1;}
-.chip-cat-big-label{font-size:16px; font-weight:700; color:var(--ink);}
-.chip-pic{width:100%; aspect-ratio:1/1; padding:8px; border-radius:24px; box-shadow:0 4px 0 rgba(74,90,85,.13); border:none; background:var(--card); cursor:pointer; display:flex; align-items:center; justify-content:center;}
+.chip-cat-big-icon{font-size:52px; line-height:1; width:64px; height:64px; object-fit:contain; display:block;}
+.chip-cat-big-label{
+  font-size:16px; font-weight:700; color:var(--ink);
+  background:rgba(255,255,255,.6); padding:2px 10px; border-radius:10px;
+}
+.chip-pic{
+  width:100%; aspect-ratio:1/1; padding:8px; border-radius:24px; box-shadow:0 4px 0 rgba(74,90,85,.13); border:none;
+  background:color-mix(in srgb, var(--card) 55%, transparent);
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
 .chip-pic img,.chip-pic svg{width:82%; height:82%; border-radius:18px; display:block; object-fit:contain;}
 .chip-pic.active{outline:4px solid var(--sun-dark);}
 .jig-board{
@@ -271,12 +317,11 @@ button{font-family:inherit;}
 .jig-change-pic{ display:block; margin:0 auto 10px; }
 
 /* ---------- draw ---------- */
-/* Canvas + a narrow right-hand sidebar sit side by side, both filling the
-   full height so no vertical toolbar row ever pushes the canvas down or
-   forces the page to scroll. The sidebar scrolls on its own (rare — it's
-   sized to fit everything without needing to) if a small screen can't
-   fit every control at once. */
-.draw-page{display:flex; flex-direction:row; gap:8px; height:100%; overflow:hidden;}
+/* Canvas + a narrow right-hand sidebar sit side by side, filling whatever
+   height draw-main is given, with a sticker strip pinned below both so it's
+   always visible instead of hidden behind a picker button. */
+.draw-page{display:flex; flex-direction:column; gap:8px; height:100%; overflow:hidden;}
+.draw-main{display:flex; flex-direction:row; gap:8px; flex:1 1 auto; min-height:0; overflow:hidden;}
 .draw-canvas-wrap{
   position:relative; border-radius:20px; overflow:hidden; box-shadow:0 4px 0 rgba(74,90,85,.13);
   touch-action:none; background:var(--paper);
@@ -285,6 +330,11 @@ button{font-family:inherit;}
 .draw-canvas-wrap canvas{display:block; width:100%; height:100%; touch-action:none;}
 .draw-bg-canvas{position:absolute; inset:0; z-index:0;}
 .draw-fg-canvas{position:relative; z-index:1;}
+.draw-sticker{
+  position:absolute; z-index:2; transform:translate(-50%,-50%);
+  display:flex; align-items:center; justify-content:center;
+  cursor:grab; touch-action:none; user-select:none;
+}
 .draw-sidebar{
   flex:0 0 auto; width:52px; display:flex; flex-direction:column; align-items:center;
   gap:5px; overflow-y:auto; padding:2px 0;
@@ -316,15 +366,30 @@ button{font-family:inherit;}
 }
 .sticker-sheet-header{display:flex; align-items:center; justify-content:space-between; flex:0 0 auto;}
 .sticker-sheet-title{font-family:'Mali',sans-serif; font-weight:800; font-size:19px; color:var(--jungle-text);}
-.sticker-sheet-cats{flex:0 0 auto;}
-.sticker-sheet-grid{
-  display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
-  overflow-y:auto; padding:4px 2px 12px; flex:1 1 auto; min-height:0;
-  scrollbar-width:none;
+/* Always-visible single row of every sticker (no category tabs) pinned
+   under the canvas — stickers are picked often now that each tap places
+   just one, so they stay in view instead of behind a picker button. With
+   100+ stickers flattened into one row, most sit off-screen; touch swipes
+   scroll it natively, a mouse drags it (see handleStripPointerDown), and
+   the fade is a passive hint that there's more, not a control itself. */
+.draw-sticker-strip-wrap{position:relative; flex:0 0 auto;}
+.draw-sticker-strip{
+  display:flex; gap:8px; overflow-x:auto; overflow-y:hidden;
+  padding:2px 4px 4px; scrollbar-width:none; cursor:grab; touch-action:pan-x;
 }
-.sticker-sheet-grid::-webkit-scrollbar{display:none;}
-.chip-stamp{width:88px; height:88px; padding:6px; border-radius:20px; box-shadow:0 4px 0 rgba(74,90,85,.13); border:none; background:var(--card); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:52px;}
-.chip-stamp.active{outline:4px solid var(--sun-dark);}
+.draw-sticker-strip:active{cursor:grabbing;}
+.draw-sticker-strip::-webkit-scrollbar{display:none;}
+.draw-sticker-strip-more{
+  position:absolute; top:0; right:0; bottom:4px; width:40px;
+  pointer-events:none;
+  background:linear-gradient(to right, transparent, var(--cream-dark) 55%);
+}
+.chip-stamp-sm{
+  flex:0 0 auto; width:120px; height:120px; padding:8px; border-radius:28px;
+  box-shadow:0 4px 0 rgba(74,90,85,.13); border:none; background:var(--card);
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+.chip-stamp-sm.active{outline:4px solid var(--sun-dark);}
 .bg-sheet-grid{
   display:grid; grid-template-columns:repeat(3, 1fr); gap:14px;
   overflow-y:auto; padding:4px 4px 28px;
@@ -354,53 +419,101 @@ button{font-family:inherit;}
 .chip-bg-plain{display:flex; align-items:center; justify-content:center; background:var(--paper);}
 
 /* ---------- shop ---------- */
-.shop-dots{display:flex; justify-content:center; gap:6px; margin:6px 0 10px;}
-.dot{width:12px; height:12px; border-radius:50%; background:rgba(74,90,85,.16);}
-.dot.done{background:var(--sun-dark);}
-.shop-customer{
-  display:flex; flex-direction:column; align-items:center; gap:2px; margin-bottom:14px;
-  position:relative;
+/* A shopping-mall counter scene: a static background (customers queue in
+   the open floor above the counter illustrated at the bottom of the art)
+   with the customer queue and the item tray overlaid as absolutely
+   positioned layers on top of it — same "canvas-wrap card" look as the
+   draw room. Endless — there's no round limit, just a running served count. */
+.shop-page{display:flex; flex-direction:column; gap:6px; height:100%;}
+.shop-bg-wrap{
+  position:relative; flex:1 1 auto; min-height:0; border-radius:20px; overflow:hidden;
+  box-shadow:0 4px 0 rgba(74,90,85,.13); background:var(--paper);
 }
-/* A soft thinking-cloud, not a button — shows what the customer is craving
-   without looking tappable (a flat pill read as "press me" to kids). */
+.shop-bg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top; display:block;}
+.shop-served-badge{
+  position:absolute; top:10px; right:10px; z-index:5;
+  background:rgba(255,255,255,.92); border-radius:999px; padding:5px 12px;
+  font-weight:700; font-size:14px; color:var(--ink); box-shadow:0 4px 0 rgba(74,90,85,.13);
+}
+.shop-queue{
+  position:absolute; left:0; right:0; top:21%; z-index:2;
+  display:grid; grid-template-columns:repeat(3, 1fr); row-gap:6px; column-gap:2px;
+  justify-items:center; padding:0 6px;
+}
+.shop-customer{display:flex; flex-direction:column; align-items:center; position:relative;}
+.shop-customer.wrong{animation:shake .35s ease;}
+.shop-customer.checkout{animation:moneyBounce .5s ease;}
+@keyframes moneyBounce{
+  0%{transform:scale(1);}
+  30%{transform:scale(1.2) translateY(-8px);}
+  60%{transform:scale(.94) translateY(0);}
+  100%{transform:scale(1);}
+}
+/* A soft thinking-cloud, not a button — shows the customer's whole order
+   (up to 2 items) at once, each getting its own checkmark the instant it's
+   delivered, right on that item rather than in a separate progress row. */
 .thought-bubble{
   position:relative;
   background:#fff;
   border-radius:50% 50% 46% 46% / 62% 62% 38% 38%;
-  padding:10px 16px;
+  padding:8px 10px;
   box-shadow:0 6px 14px rgba(74,90,85,.14);
-  display:flex; align-items:center; justify-content:center;
-  margin-top:6px;
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  margin-bottom:4px;
 }
-.thought-bubble-emoji{font-size:34px; line-height:1;}
+.thought-bubble-emoji{position:relative; font-size:28px; line-height:1;}
+.thought-bubble-emoji.filled{opacity:.5;}
+.want-check{
+  position:absolute; top:-7px; right:-7px; font-size:15px; line-height:1;
+  filter:drop-shadow(0 1px 1px rgba(74,90,85,.35));
+}
 .thought-bubble-tail{position:absolute; background:#fff; border-radius:50%; box-shadow:0 3px 6px rgba(74,90,85,.1);}
-.thought-bubble-tail.t1{width:16px; height:16px; left:26%; top:-10px;}
-.thought-bubble-tail.t2{width:9px; height:9px; left:18%; top:-20px;}
-.shelf{
-  display:grid; grid-template-columns:repeat(3,1fr); gap:10px;
+.thought-bubble-tail.t1{width:16px; height:16px; left:26%; bottom:-10px;}
+.thought-bubble-tail.t2{width:9px; height:9px; left:18%; bottom:-20px;}
+/* A fixed 3x4 assortment sitting on the counter's tabletop in the
+   background art — it never runs out or reshuffles, so nothing here needs
+   to track "is this item still available"; every customer's want is always
+   drawn from this same set. */
+.shop-shelf{
+  position:absolute; left:0; right:0; bottom:6%; z-index:3;
+  display:grid; grid-template-columns:repeat(4, 70px); grid-auto-rows:70px;
+  justify-content:center; gap:7px;
 }
+.shop-hint{flex:0 0 auto; margin:0; text-align:center; font-weight:600; font-size:13px; color:var(--ink);}
 /* The slot is the fixed tray/plate — it stays put while only the food
    glyph inside (.shelf-item) lifts and follows the drag. */
 .shelf-slot{
-  aspect-ratio:1/1; border-radius:18px; background:var(--card);
-  box-shadow:0 5px 0 rgba(74,90,85,.13); position:relative;
+  border-radius:16px; background:var(--card);
+  box-shadow:0 4px 0 rgba(74,90,85,.13); position:relative;
   display:flex; align-items:center; justify-content:center;
 }
-.shelf-slot.chosen{opacity:0; transform:scale(.4); transition:all .35s ease;}
 .shelf-item{
-  border:none; background:none; font-size:52px; cursor:grab; line-height:1;
+  border:none; background:none; font-size:38px; cursor:grab; line-height:1;
   touch-action:none; position:relative; will-change:transform;
   display:flex; align-items:center; justify-content:center;
 }
-.shelf-item.wrong{animation:shake .35s ease;}
 .dragging-food{cursor:grabbing; background:var(--card); border-radius:14px; box-shadow:0 14px 22px rgba(74,90,85,.24); z-index:50;}
 
 /* ---------- pet ---------- */
 .pet-stage{
-  display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:6px;
+  height:100%;
+  display:flex; flex-direction:column; align-items:center; gap:10px;
   position:relative;
 }
+/* Only the egg screen centers vertically (to sit on the background scene's
+   ground line) — once hatched, the avatar/feed/actions stack from the top
+   as usual since there's a lot more of it. */
+.pet-hatch-wrap{flex:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;}
 .pet-hatch{cursor:pointer; border:none; background:none; padding:0;}
+/* Keeps the hatched pet landing at roughly the same spot the egg was
+   centered at (rather than jumping to the top): a spacer sized as a
+   fraction of the full available height, tuned to match .pet-hatch-wrap's
+   centering above, with everything else stacking normally below it. */
+.pet-hatched-wrap{
+  flex:1; width:100%; min-height:0; overflow-y:auto;
+  display:flex; flex-direction:column; align-items:center; gap:10px;
+}
+.pet-hatched-spacer{flex:0 0 auto; height:32%;}
 .pet-avatar{display:flex; align-items:center; justify-content:center;}
 .pet-feed-section{width:100%; display:flex; flex-direction:column; align-items:center; gap:6px;}
 .pet-feed-row{display:flex; gap:8px; justify-content:center; flex-wrap:wrap;}
@@ -422,14 +535,14 @@ button{font-family:inherit;}
 .pet-feed-caption .dots{display:flex; gap:3px;}
 .pet-feed-caption .dots span{width:7px; height:7px; border-radius:50%; background:rgba(74,90,85,.2);}
 .pet-feed-caption .dots span.on{background:var(--coral-dark);}
-.pet-actions{display:flex; gap:8px; justify-content:center; margin-top:4px; flex-wrap:wrap;}
+.pet-actions{display:flex; gap:14px; justify-content:center; margin-top:4px; flex-wrap:nowrap;}
 .pet-action{
-  flex:1 1 90px;
-  border:none; border-radius:20px; padding:12px 6px; color:var(--ink);
-  display:flex; flex-direction:column; align-items:center; gap:4px;
-  box-shadow:0 5px 0 rgba(74,90,85,.16); cursor:pointer; font-weight:600; font-size:13px;
+  flex:0 0 auto; width:110px; height:110px;
+  border:none; border-radius:24px; padding:12px 6px; color:var(--ink);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+  box-shadow:0 5px 0 rgba(74,90,85,.16); cursor:pointer; font-weight:600; font-size:14px;
 }
-.pet-action .em{font-size:30px;}
+.pet-action .em{font-size:40px;}
 .pet-action .dots{display:flex; gap:3px;}
 .pet-action .dots span{width:7px; height:7px; border-radius:50%; background:rgba(74,90,85,.2);}
 .pet-action .dots span.on{background:var(--ink);}
@@ -446,21 +559,35 @@ button{font-family:inherit;}
 }
 
 /* ---------- body parts ---------- */
+.body-page{height:100%; display:flex; flex-direction:column; align-items:center;}
+/* Character + prompt center together as one group in the remaining space
+   below the dots, so the text sits right under the model instead of
+   pinned to the screen's bottom edge. */
+.body-content{flex:1; width:100%; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;}
+.body-diagram-wrap{width:100%; display:flex; justify-content:center;}
 .body-prompt{
-  text-align:center; margin:4px 0 10px;
+  text-align:center; margin:0;
 }
 .body-prompt .word{
   font-family:'Mali',sans-serif; font-weight:800; font-size:28px; color:var(--jungle-text);
+  text-shadow:0 1px 2px rgba(255,255,255,.85), 0 2px 10px rgba(255,255,255,.7);
 }
-.body-prompt .hint{font-size:34px; display:block; margin-bottom:2px;}
-.body-diagram-wrap{display:flex; justify-content:center;}
-.body-diagram-wrap svg{width:100%; max-width:230px; height:auto;}
-.bpart{cursor:pointer;}
-.bpart-hit{animation:bhit .5s ease;}
+.body-prompt .hint{font-size:34px; display:block; margin-bottom:2px; filter:drop-shadow(0 1px 4px rgba(255,255,255,.7));}
+/* The character portrait plus invisible hotspot buttons positioned over it
+   as percentages (see HIT_REGIONS in BodyGame.jsx), so they track the
+   image at any size without needing per-part pixel math. */
+.body-portrait{position:relative; width:100%; max-width:230px;}
+.body-portrait img{width:100%; height:auto; display:block; pointer-events:none;}
+.body-portrait.wrong{animation:shake .35s ease;}
+.bpart{
+  position:absolute; border:none; background:transparent; padding:0; margin:0;
+  cursor:pointer; border-radius:50%;
+}
+.bpart-hit{background:rgba(47,163,101,.4); box-shadow:0 0 0 6px rgba(47,163,101,.22); animation:bhit .5s ease;}
 @keyframes bhit{
-  0%{filter:brightness(1);} 40%{filter:brightness(1.5) drop-shadow(0 0 10px #FFCE73);} 100%{filter:brightness(1);}
+  0%{transform:scale(1);} 40%{transform:scale(1.15);} 100%{transform:scale(1);}
 }
-.bpart-wrong{animation:shake .35s ease;}
+.bpart-wrong{background:rgba(225,74,59,.35);}
 
 /* ---------- celebration ---------- */
 .celebrate{

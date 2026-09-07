@@ -46,4 +46,15 @@ export function sfxOops() {
   tone(300, 0, 0.15, 'sine', 0.15);
   tone(220, 0.12, 0.2, 'sine', 0.13);
 }
+// A single sharp electronic beep, like a checkout barcode scanner reading
+// an item successfully.
+export function sfxScan() { ensureAudio(); tone(2200, 0, 0.07, 'square', 0.16); }
+// A bright, metallic coin-drop "cha-ching" — the classic two-note rising
+// coin pling, distinct from sfxGood so a completed shop checkout reads as
+// "you got paid" rather than an ordinary correct answer.
+export function sfxCoin() {
+  ensureAudio();
+  tone(987.77, 0, 0.07, 'square', 0.18);
+  tone(1318.51, 0.06, 0.16, 'square', 0.22);
+}
 export { ensureAudio };

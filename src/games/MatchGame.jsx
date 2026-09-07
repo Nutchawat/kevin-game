@@ -3,8 +3,17 @@ import { pick, shuffle } from '../utils';
 import { BIG_TOKEN_POOL } from '../mascots';
 import { sfxTap, sfxGood, sfxOops } from '../audio';
 import { useLang } from '../i18n';
+import { getImage } from '../imageRegistry';
 import TokenIcon from '../components/TokenIcon';
 import Celebration from '../components/Celebration';
+
+const CARD_BACK_URL = getImage('hatch-egg', 'egg');
+// Two kids taking turns — a match keeps the turn, a miss passes it on,
+// same rule most families already play memory-match by.
+const PLAYERS = [
+  { slug: 'pirate-boy', labelKey: 'matchPlayer1' },
+  { slug: 'pirate-girl', labelKey: 'matchPlayer2' },
+];
 
 function buildDeck() {
   const kinds = pick(BIG_TOKEN_POOL, 6);
@@ -18,6 +27,7 @@ export default function MatchGame({ onMenu }) {
   const [wrongIds, setWrongIds] = useState([]);
   const [busy, setBusy] = useState(false);
   const [won, setWon] = useState(false);
+  const [turn, setTurn] = useState(0);
 
   useEffect(() => {
     if (deck.length > 0 && deck.every((c) => c.matched)) {
@@ -32,6 +42,7 @@ export default function MatchGame({ onMenu }) {
     setWrongIds([]);
     setBusy(false);
     setWon(false);
+    setTurn(0);
   }
 
   function handleClick(card) {
@@ -56,6 +67,7 @@ export default function MatchGame({ onMenu }) {
           setFlipped([]);
           setWrongIds([]);
           setBusy(false);
+          setTurn((p) => 1 - p);
         }, 700);
       }
     }
@@ -73,8 +85,24 @@ export default function MatchGame({ onMenu }) {
             <button key={card.id} className={cls} onClick={() => handleClick(card)}>
               {faceUp
                 ? <TokenIcon token={card.kind} size={92} />
-                : <span className="back-mark">❓</span>}
+                : (CARD_BACK_URL
+                  ? <img className="mcard-back" src={CARD_BACK_URL} alt="" draggable={false} />
+                  : <span className="back-mark">❓</span>)}
             </button>
+          );
+        })}
+      </div>
+      {/* Whose turn it is — a match keeps the same player going, a miss
+          hands it to the other one, so this only changes on a miss. */}
+      <div className="match-turn-row">
+        {PLAYERS.map((p, i) => {
+          const url = getImage('character', p.slug);
+          return (
+            <div key={p.slug} className={`match-turn-player${i === turn ? ' active' : ''}`}>
+              {url
+                ? <span className="tile-portrait"><img src={url} alt={t(p.labelKey)} draggable={false} /></span>
+                : null}
+            </div>
           );
         })}
       </div>

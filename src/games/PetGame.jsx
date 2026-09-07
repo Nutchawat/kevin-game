@@ -15,9 +15,14 @@ const ACTIONS = [
   { key: 'hug', cls: 'hug', emoji: '💛', labelKey: 'petHug' },
 ];
 const FEED_CHOICES_COUNT = 6;
+// One egg image per tap: intact, then progressively more cracked, indexed
+// directly by the `cracks` counter (0..3) — see src/assets/hatch-egg/.
+const EGG_STAGES = ['egg', 'egg-white', 'egg-white-break-1', 'egg-white-break-half'];
+// Hatchlings are always critters, never a person or vehicle.
+const PET_POOL = BIG_TOKEN_POOL.filter((tok) => tok.item.category !== 'character' && tok.item.category !== 'vehicle');
 
 function randomPet() {
-  return BIG_TOKEN_POOL[Math.floor(Math.random() * BIG_TOKEN_POOL.length)];
+  return PET_POOL[Math.floor(Math.random() * PET_POOL.length)];
 }
 
 export default function PetGame({ onMenu }) {
@@ -91,19 +96,20 @@ export default function PetGame({ onMenu }) {
     <div className="pet-stage" ref={stageRef}>
       {floaties}
       {!hatched ? (
-        <>
+        <div className="pet-hatch-wrap">
           <button
             className="pet-hatch"
             aria-label={t('petHatchAria')}
             style={{ transform: `scale(${1 + cracks * 0.05}) rotate(${cracks % 2 ? 4 : -4}deg)` }}
             onClick={tapEgg}
           >
-            <CritterIcon item={{ slug: 'egg', label: 'Egg', emoji: '🥚', category: 'hatch-egg' }} size={180} />
+            <CritterIcon item={{ slug: EGG_STAGES[Math.min(cracks, EGG_STAGES.length - 1)], label: 'Egg', emoji: '🥚', category: 'hatch-egg' }} size={180} />
           </button>
           <p style={{ fontWeight: 600, color: 'var(--ink)' }}>{t('petHatchPrompt')}</p>
-        </>
+        </div>
       ) : (
-        <>
+        <div className="pet-hatched-wrap">
+          <div className="pet-hatched-spacer" />
           <div className="pet-avatar" data-mouth-target>
             <TokenIcon token={petToken} size={200} />
           </div>
@@ -145,7 +151,7 @@ export default function PetGame({ onMenu }) {
               </button>
             ))}
           </div>
-        </>
+        </div>
       )}
       {won && (
         <Celebration

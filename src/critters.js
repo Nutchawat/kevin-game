@@ -103,6 +103,7 @@ export const MONSTER_ITEMS = [
   { slug: 'buzz', label: 'Buzz', emoji: '🪲' },
   { slug: 'rocky', label: 'Rocky', emoji: '🦔' },
   { slug: 'pip', label: 'Pip', emoji: '🦕' },
+  { slug: 'pirate-octopus', label: 'Pirate Octopus', emoji: '🐙' },
 ];
 
 export const DRAGON_ITEMS = [
@@ -133,6 +134,43 @@ export const DINOSAUR_ITEMS = [
   { slug: 'parasaurolophus', label: 'Parasaurolophus', emoji: '🦕' },
 ];
 
+// pirate-uncle is deliberately left out: its source PNG has no real alpha
+// channel (a checkerboard "transparency" indicator is baked into the pixels
+// instead), and unlike the plain hatch-egg art, its fine detail (buttons,
+// coat trim) can't be safely separated from that checkerboard automatically
+// — add it once a properly transparent export exists.
+// Only actual people belong here — this is the pool the Shop draws
+// customers from — so pirate-octopus lives under monster instead. More
+// characters will be added over time.
+export const CHARACTER_ITEMS = [
+  { slug: 'pirate-boy', label: 'Pirate Boy', emoji: '👦' },
+  { slug: 'pirate-girl', label: 'Pirate Girl', emoji: '👧' },
+  { slug: 'pirate-man', label: 'Pirate Man', emoji: '👨' },
+  { slug: 'pirate-woman', label: 'Pirate Woman', emoji: '👩' },
+  { slug: 'pirate-aunty', label: 'Pirate Aunty', emoji: '👩' },
+  { slug: 'pirate-grandmother', label: 'Pirate Grandmother', emoji: '👵' },
+  { slug: 'pirate-grandfather', label: 'Pirate Grandfather', emoji: '👴' },
+  { slug: 'pirate-chef', label: 'Pirate Chef', emoji: '👨‍🍳' },
+  { slug: 'artist', label: 'Artist', emoji: '🎨' },
+  { slug: 'astronaut', label: 'Astronaut', emoji: '🧑‍🚀' },
+  { slug: 'athlete', label: 'Athlete', emoji: '🏃' },
+  { slug: 'cashier', label: 'Cashier', emoji: '🧾' },
+  { slug: 'chef', label: 'Chef', emoji: '👨‍🍳' },
+  { slug: 'doctor', label: 'Doctor', emoji: '🧑‍⚕️' },
+  { slug: 'engineer', label: 'Engineer', emoji: '🧑‍🔧' },
+  { slug: 'farmer', label: 'Farmer', emoji: '🧑‍🌾' },
+  { slug: 'fire-fighter', label: 'Fire Fighter', emoji: '🧑‍🚒' },
+  { slug: 'gardener', label: 'Gardener', emoji: '🪴' },
+  { slug: 'magician', label: 'Magician', emoji: '🪄' },
+  { slug: 'maid', label: 'Maid', emoji: '🧹' },
+  { slug: 'musician', label: 'Musician', emoji: '🎤' },
+  { slug: 'police', label: 'Police', emoji: '👮' },
+  { slug: 'scientist', label: 'Scientist', emoji: '🧑‍🔬' },
+  { slug: 'scuba-diver', label: 'Scuba Diver', emoji: '🤿' },
+  { slug: 'soldier', label: 'Soldier', emoji: '🪖' },
+  { slug: 'teacher', label: 'Teacher', emoji: '🧑‍🏫' },
+];
+
 export const CRITTER_CATEGORIES = {
   animal: ANIMAL_ITEMS,
   bird: BIRD_ITEMS,
@@ -141,6 +179,7 @@ export const CRITTER_CATEGORIES = {
   monster: MONSTER_ITEMS,
   dragon: DRAGON_ITEMS,
   dinosaur: DINOSAUR_ITEMS,
+  character: CHARACTER_ITEMS,
 };
 
 // Convenience: every item, tagged with which category it belongs to.

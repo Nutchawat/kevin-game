@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { shuffle } from '../utils';
 import { JIGSAW_CATEGORIES, CATEGORY_ICON, pictureDataUrl, pictureLabel, jigCatLabel } from '../mascots';
-import MascotIcon from '../components/MascotIcon';
+import { getImage } from '../imageRegistry';
 import CritterIcon from '../components/CritterIcon';
 import { sfxTap, sfxGood, sfxOops, ensureAudio } from '../audio';
 import { useLang } from '../i18n';
@@ -173,7 +173,9 @@ export default function JigsawGame() {
           <div className="jig-cat-grid">
             {JIGSAW_CATEGORIES.map((c) => (
               <button key={c.id} className="chip-cat-big" onClick={() => selectCategory(c.id)}>
-                <span className="chip-cat-big-icon">{CATEGORY_ICON[c.id]}</span>
+                {getImage('category', c.id)
+                  ? <img className="chip-cat-big-icon" src={getImage('category', c.id)} alt="" draggable={false} />
+                  : <span className="chip-cat-big-icon">{CATEGORY_ICON[c.id]}</span>}
                 <span className="chip-cat-big-label">{jigCatLabel(c.id, t)}</span>
               </button>
             ))}
@@ -205,7 +207,6 @@ export default function JigsawGame() {
                 className={`chip-pic ${item.id === pictureId ? 'active' : ''}`}
                 onClick={() => selectPicture(item.id)}
               >
-                {item.kind === 'mascot' && <MascotIcon name={item.id} size={140} />}
                 {item.kind === 'critter' && <CritterIcon item={{ slug: item.id, label: item.label, emoji: item.emoji, category: item.cat }} size={140} />}
                 {item.kind === 'emoji' && <span style={{ fontSize: 100 }}>{item.id}</span>}
               </button>
@@ -253,7 +254,7 @@ export default function JigsawGame() {
           {won && (
             <Celebration
               title={t('jigWinTitle')}
-              subtitle={pictureLabel(pictureId, t) + ' ' + t('jigWinSuffix')}
+              subtitle={pictureLabel(pictureId) + ' ' + t('jigWinSuffix')}
               onReplay={nextPlay}
               replayLabel={t('jigNextPlay')}
               onMenu={changePicture}

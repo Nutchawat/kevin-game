@@ -57,11 +57,21 @@ export default function DraggableFood({ className, onDrop, children }) {
     // A geometric hit-test (rather than elementFromPoint) so the drop still
     // registers even if the release point lands in a visual gap between the
     // mouth-target's children (e.g. between the avatar and a floating bubble).
-    const mouth = point && Array.from(document.querySelectorAll('[data-mouth-target]')).some((el) => {
-      const r = el.getBoundingClientRect();
-      return point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom;
-    });
-    onDrop(!!mouth, springBack);
+    // Returns the matched target's own data-mouth-target value (falsy if none)
+    // — plain `data-mouth-target` (no value) reads back as the string "true",
+    // so callers with just one target can still treat it as a plain boolean,
+    // while callers with several (one per id) can tell which one was hit.
+    let landed = null;
+    if (point) {
+      for (const el of document.querySelectorAll('[data-mouth-target]')) {
+        const r = el.getBoundingClientRect();
+        if (point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom) {
+          landed = el.getAttribute('data-mouth-target');
+          break;
+        }
+      }
+    }
+    onDrop(landed, springBack);
   }
 
   function onLostPointerCapture(e) {

@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { sfxTap, sfxPop, ensureAudio } from '../audio';
 import { useLang } from '../i18n';
 import { getImage } from '../imageRegistry';
-import { JIGSAW_CATEGORIES, CATEGORY_ICON, jigCatLabel } from '../mascots';
+import { JIGSAW_ITEMS } from '../mascots';
 import CritterIcon from '../components/CritterIcon';
 
 const COLORS = ['#123524', '#E14A3B', '#FFC93C', '#2FA365', '#4FA6D8', '#7C5CFF', '#FF9ECF', '#8B5E34', '#FFFFFF'];
 
-// A small always-fun "Favorites" category, kept separate from the
-// illustrated categories so it isn't mixed into every one of them.
+// A small always-fun set of extras, shown first in the sticker row.
 const FAVORITE_ITEMS = [
   { kind: 'emoji', id: '⭐', label: 'Star' },
   { kind: 'emoji', id: '❤️', label: 'Heart' },
@@ -17,10 +16,9 @@ const FAVORITE_ITEMS = [
   { kind: 'emoji', id: '☀️', label: 'Sun' },
   { kind: 'emoji', id: '🌸', label: 'Flower' },
 ];
-const STAMP_CATEGORIES = [
-  { id: 'favorites', items: FAVORITE_ITEMS },
-  ...JIGSAW_CATEGORIES,
-];
+// Kids preferred hunting through one long list over hopping between
+// category tabs, so every sticker is shown flattened in a single row.
+const STAMP_ITEMS = [...FAVORITE_ITEMS, ...JIGSAW_ITEMS];
 // Four brush sizes share one "size" concept across draw/erase/stamp modes —
 // picking a size sets both the stroke width and how big a placed sticker is.
 const BRUSH_SIZES = [
@@ -31,6 +29,12 @@ const BRUSH_SIZES = [
 ];
 const BRUSH_SIZE_LABEL_KEYS = ['drawBrushXSmall', 'drawBrushSmall', 'drawBrushMedium', 'drawBrushLarge'];
 const CANVAS_BG = '#FFFDF6';
+// How many undo steps to keep. Each step snapshots the whole drawing layer,
+// so this is capped rather than unbounded to keep memory in check.
+const MAX_HISTORY = 25;
+// A sticker "drag" shorter than this (px) is treated as a no-op tap rather
+// than a move, so a plain tap on a sticker doesn't burn an undo step.
+const DRAG_THRESHOLD = 3;
 
 // Portrait scene backgrounds a child can draw on top of, prepared at
 // src/assets/draw-room/<id>.jpg — see legacy-static/draw-room for sources.
@@ -48,47 +52,111 @@ const BACKGROUNDS = [
   { id: 'room', label: 'Room' },
   { id: 'night-sky', label: 'Night Sky' },
   { id: 'space', label: 'Space' },
+  { id: 'snow', label: 'Snow' },
+  { id: 'spring', label: 'Spring' },
+  { id: 'waterfall', label: 'Waterfall' },
+  { id: 'rooftop', label: 'Rooftop' },
+  { id: 'pirate-ship', label: 'Pirate Ship' },
+  { id: 'house-candy', label: 'Candy House' },
+  { id: 'christmas-village', label: 'Christmas Village' },
+  { id: 'halloween', label: 'Halloween' },
+  { id: 'shopping-mall', label: 'Shopping Mall' },
 ];
-
-function stampInfoFor(item) {
-  if (item.kind === 'critter') return { emoji: item.emoji, url: getImage(item.cat, item.id) };
-  return { emoji: item.id, url: null };
-}
 
 export default function DrawGame() {
   const { t } = useLang();
   const wrapRef = useRef(null);
   // Two stacked canvases: bgCanvas holds the picked scene (or plain paper),
-  // fgCanvas is transparent and holds the child's strokes/stamps. Keeping
-  // them separate lets the eraser punch real holes (destination-out) that
-  // reveal the scene underneath instead of painting a flat white patch.
+  // fgCanvas is transparent and holds the child's brush/eraser strokes.
+  // Stickers are NOT baked into either canvas — they're plain DOM elements
+  // stacked on top (see `stickers` state below), so each one can be
+  // individually hit-tested for dragging without any pixel math.
   const bgCanvasRef = useRef(null);
   const canvasRef = useRef(null);
   const ctxRef = useRef(null);
   const modeRef = useRef('draw');
   const colorRef = useRef(COLORS[1]);
-  const lineWidthRef = useRef(BRUSH_SIZES[0].width);
-  const stampSizeRef = useRef(BRUSH_SIZES[0].stamp);
-  const stampRef = useRef(null); // { emoji, url } for the currently selected stamp
-  const stampImagesRef = useRef({}); // url -> preloaded Image
+  const lineWidthRef = useRef(BRUSH_SIZES[2].width);
+  const stampSizeRef = useRef(BRUSH_SIZES[2].stamp);
+  const stampRef = useRef(null); // the currently armed sticker item, for the next single tap
+  const stampImagesRef = useRef({}); // url -> preloaded Image, used only when flattening for save
   const backgroundImagesRef = useRef({}); // id -> preloaded Image
   const backgroundIdRef = useRef(null);
   const drawingRef = useRef(false);
+  const strokeHistoryPushedRef = useRef(false); // guards against an empty tap eating an undo step
+  const stickerUidRef = useRef(0);
+  const historyRef = useRef([]); // stack of { imageData, stickers } snapshots taken before each change
+  const dragRef = useRef(null); // in-flight sticker drag: { uid, pointerId, startX, startY, origX, origY, moved }
+  const stripRef = useRef(null);
+  const stripDragRef = useRef(null); // in-flight mouse drag-to-scroll on the sticker strip
+  const lastWrapSizeRef = useRef({ w: 0, h: 0 }); // last size resetBoard actually ran for
 
   const [activeColorIdx, setActiveColorIdx] = useState(1);
-  const [activeSize, setActiveSize] = useState(BRUSH_SIZES[0].width);
+  const [activeSize, setActiveSize] = useState(BRUSH_SIZES[2].width);
   const [eraseActive, setEraseActive] = useState(false);
-  const [activeStamp, setActiveStamp] = useState(null); // the picked item, for the trigger button preview
-  const [stampCategory, setStampCategory] = useState('favorites');
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [activeStamp, setActiveStamp] = useState(null); // the sticker armed for the next single placement
+  const [stickers, setStickers] = useState([]); // placed stickers: { ...item, uid, x, y, size }
   const [backgroundId, setBackgroundId] = useState(null); // null = plain paper
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
+  // With 100+ stickers flattened into one row, most are off-screen until the
+  // child scrolls — this tracks whether there's more to the right so a
+  // fade can hint at it (otherwise the row just looks like it ends).
+  const [canScrollStrip, setCanScrollStrip] = useState(false);
 
-  const cat = STAMP_CATEGORIES.find((c) => c.id === stampCategory) || STAMP_CATEGORIES[0];
-  const stampItems = cat.items;
+  function updateStripScrollState() {
+    const el = stripRef.current;
+    if (!el) return;
+    setCanScrollStrip(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+  }
+
+  // Touch already scrolls the strip natively; a mouse has no equivalent
+  // horizontal gesture (no trackpad/shift+wheel assumed), so click-and-drag
+  // scrolls it manually. Only mouse pointers take this path — touch/pen
+  // pointers fall through to the browser's native scrolling untouched.
+  function handleStripPointerDown(e) {
+    if (e.pointerType !== 'mouse') return;
+    const el = stripRef.current;
+    if (!el) return;
+    stripDragRef.current = { pointerId: e.pointerId, startX: e.clientX, startScrollLeft: el.scrollLeft, moved: false };
+    // Deliberately NOT capturing the pointer yet: capturing here would
+    // retarget the eventual click to this container instead of whichever
+    // sticker button sits under the pointer, breaking plain clicks. Capture
+    // only kicks in once movement past the threshold confirms a real drag.
+  }
+  function handleStripPointerMove(e) {
+    const d = stripDragRef.current;
+    const el = stripRef.current;
+    if (!d || !el || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    if (!d.moved && Math.abs(dx) > DRAG_THRESHOLD) {
+      d.moved = true;
+      try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    }
+    if (d.moved) el.scrollLeft = d.startScrollLeft - dx;
+  }
+  function handleStripPointerUp(e) {
+    const d = stripDragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    stripDragRef.current = null;
+    if (d.moved) {
+      // Swallow the click that would otherwise fire on whichever sticker
+      // button the mouse happens to be over, so a drag never accidentally
+      // arms a sticker.
+      document.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+    }
+  }
 
   useEffect(() => {
-    cat.items.forEach((item) => {
+    updateStripScrollState();
+    window.addEventListener('resize', updateStripScrollState);
+    return () => window.removeEventListener('resize', updateStripScrollState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Preload every sticker image once so saving the drawing can flatten
+  // stickers onto the export canvas without waiting on an <img> load.
+  useEffect(() => {
+    STAMP_ITEMS.forEach((item) => {
       if (item.kind !== 'critter') return;
       const url = getImage(item.cat, item.id);
       if (url && !stampImagesRef.current[url]) {
@@ -97,7 +165,7 @@ export default function DrawGame() {
         stampImagesRef.current[url] = img;
       }
     });
-  }, [cat]);
+  }, []);
 
   // Preload every background once so switching (or the initial draw) never
   // shows a blank flash while the image is still in flight.
@@ -161,23 +229,38 @@ export default function DrawGame() {
     ctxRef.current = ctx;
   }
 
-  // Switching (or first picking) a background also clears the drawing —
-  // old strokes drawn for a different scene would land in odd places.
-  useEffect(() => {
+  // Resets the whole board: repaints both canvases at the current size and
+  // drops any placed stickers + undo history (old snapshots would no longer
+  // match the canvas's new pixel dimensions anyway).
+  function resetBoard() {
     fitBgCanvas();
     fitFgCanvas();
+    setStickers([]);
+    historyRef.current = [];
+    const wrap = wrapRef.current;
+    if (wrap) lastWrapSizeRef.current = { w: wrap.clientWidth, h: wrap.clientHeight };
+  }
+
+  // Switching (or first picking) a background also resets the board — old
+  // strokes/stickers drawn for a different scene would land in odd places.
+  useEffect(() => {
+    resetBoard();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backgroundId]);
 
   // The canvas fills whatever space the flex layout gives it (see .draw-page
   // in index.css) rather than a fixed height, so re-fit whenever that
-  // computed size actually changes (first layout, resize, orientation).
+  // computed size actually changes (first layout, orientation). Guarded by
+  // an actual width/height comparison — some browsers fire ResizeObserver
+  // for reflows that don't change the box size at all, and a spurious reset
+  // here would wipe a child's whole drawing for no visible reason.
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
     const ro = new ResizeObserver(() => {
-      fitBgCanvas();
-      fitFgCanvas();
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      if (w === lastWrapSizeRef.current.w && h === lastWrapSizeRef.current.h) return;
+      resetBoard();
     });
     ro.observe(wrap);
     return () => ro.disconnect();
@@ -189,34 +272,59 @@ export default function DrawGame() {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
+  // Snapshots the drawing layer + placed stickers so `undo` can step back
+  // to exactly this point. Call this BEFORE making a change.
+  function pushHistory() {
+    const canvas = canvasRef.current;
+    const ctx = ctxRef.current;
+    if (!canvas || !ctx) return;
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    historyRef.current.push({ imageData, stickers });
+    if (historyRef.current.length > MAX_HISTORY) historyRef.current.shift();
+  }
+
+  function undo() {
+    if (historyRef.current.length === 0) return;
+    ensureAudio(); sfxPop();
+    const entry = historyRef.current.pop();
+    const ctx = ctxRef.current;
+    if (ctx) ctx.putImageData(entry.imageData, 0, 0);
+    setStickers(entry.stickers);
+  }
+
   function handlePointerDown(e) {
     ensureAudio();
     try { canvasRef.current.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     const ctx = ctxRef.current;
     const p = pos(e);
     if (modeRef.current === 'stamp' && stampRef.current) {
-      ctx.globalCompositeOperation = 'source-over';
-      const { emoji, url } = stampRef.current;
-      const img = url && stampImagesRef.current[url];
-      const stampSize = stampSizeRef.current;
-      if (img && img.complete && img.naturalWidth > 0) {
-        ctx.drawImage(img, p.x - stampSize / 2, p.y - stampSize / 2, stampSize, stampSize);
-      } else {
-        ctx.font = `${stampSize}px serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(emoji, p.x, p.y);
-      }
+      pushHistory();
+      const item = stampRef.current;
+      const newSticker = { ...item, uid: ++stickerUidRef.current, x: p.x, y: p.y, size: stampSizeRef.current };
+      setStickers((prev) => [...prev, newSticker]);
       sfxPop();
+      // Placing a sticker is a single-shot action: hand control straight
+      // back to the brush so the next tap doesn't stack another sticker.
+      modeRef.current = 'draw';
+      stampRef.current = null;
+      setActiveStamp(null);
+      setEraseActive(false);
       return;
     }
     drawingRef.current = true;
+    strokeHistoryPushedRef.current = false;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
   }
 
   function handlePointerMove(e) {
     if (!drawingRef.current) return;
+    if (!strokeHistoryPushedRef.current) {
+      // Only snapshot once the stroke actually draws something, so a plain
+      // tap-and-release doesn't waste an undo step.
+      pushHistory();
+      strokeHistoryPushedRef.current = true;
+    }
     const ctx = ctxRef.current;
     const p = pos(e);
     ctx.lineWidth = lineWidthRef.current;
@@ -237,6 +345,51 @@ export default function DrawGame() {
     if (drawingRef.current) {
       drawingRef.current = false;
       sfxTap();
+    }
+  }
+
+  function handleStickerPointerDown(e, uid) {
+    // Stop this from bubbling to the canvas underneath — landing on a
+    // sticker should start a drag, never a brush stroke.
+    e.stopPropagation();
+    ensureAudio();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    const sticker = stickers.find((s) => s.uid === uid);
+    if (!sticker) return;
+    pushHistory();
+    dragRef.current = {
+      uid,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: sticker.x,
+      origY: sticker.y,
+      moved: false,
+    };
+  }
+
+  function handleStickerPointerMove(e) {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    d.moved = true;
+    const nx = d.origX + dx;
+    const ny = d.origY + dy;
+    setStickers((prev) => prev.map((s) => (s.uid === d.uid ? { ...s, x: nx, y: ny } : s)));
+  }
+
+  function handleStickerPointerUp(e) {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    if (d.moved) {
+      sfxTap();
+    } else {
+      // Nothing actually moved — drop the speculative snapshot taken on
+      // pointer-down so a plain tap doesn't burn an undo step.
+      historyRef.current.pop();
     }
   }
 
@@ -265,13 +418,8 @@ export default function DrawGame() {
   function pickStamp(item) {
     ensureAudio(); sfxTap();
     modeRef.current = 'stamp';
-    stampRef.current = stampInfoFor(item);
+    stampRef.current = item;
     setActiveStamp(item);
-    setPickerOpen(false);
-  }
-  function selectStampCategory(id) {
-    ensureAudio(); sfxTap();
-    setStampCategory(id);
   }
   function pickBackground(id) {
     ensureAudio(); sfxTap();
@@ -279,36 +427,44 @@ export default function DrawGame() {
     setBackgroundId(id);
     setBgPickerOpen(false);
   }
-  function clearBoard() {
-    ensureAudio(); sfxPop();
-    fitFgCanvas();
-  }
 
-  // Flattens the scene + drawing layers into one image and hands it to the
-  // OS share sheet (lets a child's parent pick "Save Image") where
-  // supported, falling back to a plain file download otherwise.
-  async function saveDrawing() {
+  // Flattens the scene + drawing layers + placed stickers into one image and
+  // saves it straight to the device. Deliberately NOT using the OS share
+  // sheet: it interrupts a child mid-play, and on mobile it can resize the
+  // viewport (browser chrome hiding/showing), which used to spuriously
+  // trigger the resize-driven resetBoard above and wipe the drawing.
+  function saveDrawing() {
     ensureAudio(); sfxTap();
     const bg = bgCanvasRef.current;
     const fg = canvasRef.current;
     if (!bg || !fg) return;
+    const dpr = window.devicePixelRatio || 1;
     const out = document.createElement('canvas');
     out.width = fg.width;
     out.height = fg.height;
     const ctx = out.getContext('2d');
     ctx.drawImage(bg, 0, 0, out.width, out.height);
     ctx.drawImage(fg, 0, 0, out.width, out.height);
-    out.toBlob(async (blob) => {
-      if (!blob) return;
-      const file = new File([blob], 'my-drawing.png', { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file] });
-          return;
-        } catch {
-          // user cancelled, or share failed — fall through to a plain download
-        }
+    // Stickers are stored in CSS-pixel coordinates (matching the live,
+    // dpr-transformed canvas), so scale by dpr before drawing them onto
+    // this untransformed, device-pixel-sized export canvas.
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    stickers.forEach((s) => {
+      const url = s.kind === 'critter' ? getImage(s.cat, s.id) : null;
+      const img = url && stampImagesRef.current[url];
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, s.x - s.size / 2, s.y - s.size / 2, s.size, s.size);
+      } else {
+        ctx.font = `${s.size}px serif`;
+        ctx.fillText(s.emoji || s.id, s.x, s.y);
       }
+    });
+    ctx.restore();
+    out.toBlob((blob) => {
+      if (!blob) return;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -322,116 +478,113 @@ export default function DrawGame() {
 
   return (
     <div className="draw-page">
-      <div className="draw-canvas-wrap" ref={wrapRef}>
-        <canvas ref={bgCanvasRef} className="draw-bg-canvas" />
-        <canvas
-          ref={canvasRef}
-          className="draw-fg-canvas"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={endStroke}
-          onPointerCancel={endStroke}
-          onPointerLeave={endStroke}
-        />
-      </div>
-      <div className="draw-sidebar">
-        <button
-          className={`side-btn${bgPickerOpen ? ' active' : ''}`}
-          onClick={() => { ensureAudio(); sfxTap(); setBgPickerOpen(true); }}
-          aria-label={t('drawBackground')}
-        >
-          🖼️
-        </button>
-        <button
-          className="side-btn"
-          onClick={() => { ensureAudio(); sfxTap(); setPickerOpen(true); }}
-          aria-label={t('drawStickers')}
-        >
-          {activeStamp
-            ? (activeStamp.kind === 'critter'
-              ? <CritterIcon item={{ slug: activeStamp.id, label: activeStamp.label, emoji: activeStamp.emoji, category: activeStamp.cat }} size={26} />
-              : <span style={{ fontSize: 22 }}>{activeStamp.id}</span>)
-            : <span style={{ fontSize: 22 }}>🏷️</span>}
-        </button>
-
-        <div className="side-divider" />
-
-        {BRUSH_SIZES.map((sizeOpt, idx) => (
-          <button
-            key={sizeOpt.width}
-            className={`side-btn${activeSize === sizeOpt.width ? ' active' : ''}`}
-            onClick={() => pickSize(sizeOpt)}
-            aria-label={t(BRUSH_SIZE_LABEL_KEYS[idx])}
-          >
-            <span className="brush-dot" style={{ width: sizeOpt.dot, height: sizeOpt.dot }} />
-          </button>
-        ))}
-        <button
-          className={`side-btn${eraseActive ? ' active' : ''}`}
-          onClick={pickEraser}
-          aria-label={t('drawEraser')}
-        >
-          <span style={{ fontSize: 22 }}>🧹</span>
-        </button>
-
-        <div className="side-divider" />
-
-        <button className="side-btn" onClick={clearBoard} aria-label={t('drawClear')}>
-          <span style={{ fontSize: 22 }}>✨</span>
-        </button>
-        <button className="side-btn" onClick={saveDrawing} aria-label={t('drawSave')}>
-          <span style={{ fontSize: 22 }}>📷</span>
-        </button>
-
-        <div className="side-divider" />
-
-        <div className="side-colors">
-          {COLORS.map((c, idx) => (
-            <button
-              key={c}
-              className={`side-swatch${activeColorIdx === idx ? ' active' : ''}`}
-              style={{ background: c }}
-              onClick={() => pickColor(c, idx)}
-            />
+      <div className="draw-main">
+        <div className="draw-canvas-wrap" ref={wrapRef}>
+          <canvas ref={bgCanvasRef} className="draw-bg-canvas" />
+          <canvas
+            ref={canvasRef}
+            className="draw-fg-canvas"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={endStroke}
+            onPointerCancel={endStroke}
+            onPointerLeave={endStroke}
+          />
+          {stickers.map((s) => (
+            <div
+              key={s.uid}
+              className="draw-sticker"
+              style={{ left: s.x, top: s.y, width: s.size, height: s.size }}
+              onPointerDown={(e) => handleStickerPointerDown(e, s.uid)}
+              onPointerMove={handleStickerPointerMove}
+              onPointerUp={handleStickerPointerUp}
+              onPointerCancel={handleStickerPointerUp}
+            >
+              {s.kind === 'critter'
+                ? <CritterIcon item={{ slug: s.id, label: s.label, emoji: s.emoji, category: s.cat }} size={s.size} />
+                : <span style={{ fontSize: s.size * 0.82 }}>{s.id}</span>}
+            </div>
           ))}
         </div>
-      </div>
+        <div className="draw-sidebar">
+          <button
+            className={`side-btn${bgPickerOpen ? ' active' : ''}`}
+            onClick={() => { ensureAudio(); sfxTap(); setBgPickerOpen(true); }}
+            aria-label={t('drawBackground')}
+          >
+            🖼️
+          </button>
 
-      {pickerOpen && (
-        <div className="sticker-sheet-scrim" onClick={() => setPickerOpen(false)}>
-          <div className="sticker-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sticker-sheet-header">
-              <span className="sticker-sheet-title">{t('drawStickers')}</span>
-              <button className="icon-btn" onClick={() => setPickerOpen(false)} aria-label={t('backMenu')}>✕</button>
-            </div>
-            <div className="tool-row sticker-sheet-cats">
-              {STAMP_CATEGORIES.map((c) => (
-                <button
-                  key={c.id}
-                  className={`chip chip-cat${stampCategory === c.id ? ' active' : ''}`}
-                  onClick={() => selectStampCategory(c.id)}
-                >
-                  <span className="chip-cat-icon">{CATEGORY_ICON[c.id]}</span>
-                  <span className="chip-cat-label">{jigCatLabel(c.id, t)}</span>
-                </button>
-              ))}
-            </div>
-            <div className="sticker-sheet-grid">
-              {stampItems.map((item) => (
-                <button
-                  key={item.id}
-                  className={`chip-stamp${activeStamp && activeStamp.id === item.id ? ' active' : ''}`}
-                  onClick={() => pickStamp(item)}
-                >
-                  {item.kind === 'critter'
-                    ? <CritterIcon item={{ slug: item.id, label: item.label, emoji: item.emoji, category: item.cat }} size={76} />
-                    : <span style={{ fontSize: 52 }}>{item.id}</span>}
-                </button>
-              ))}
-            </div>
+          <div className="side-divider" />
+
+          {BRUSH_SIZES.map((sizeOpt, idx) => (
+            <button
+              key={sizeOpt.width}
+              className={`side-btn${activeSize === sizeOpt.width ? ' active' : ''}`}
+              onClick={() => pickSize(sizeOpt)}
+              aria-label={t(BRUSH_SIZE_LABEL_KEYS[idx])}
+            >
+              <span className="brush-dot" style={{ width: sizeOpt.dot, height: sizeOpt.dot }} />
+            </button>
+          ))}
+          <button
+            className={`side-btn${eraseActive ? ' active' : ''}`}
+            onClick={pickEraser}
+            aria-label={t('drawEraser')}
+          >
+            <span style={{ fontSize: 22 }}>🧹</span>
+          </button>
+
+          <div className="side-divider" />
+
+          <button className="side-btn" onClick={undo} aria-label={t('drawUndo')}>
+            <span style={{ fontSize: 22 }}>↩️</span>
+          </button>
+          <button className="side-btn" onClick={saveDrawing} aria-label={t('drawSave')}>
+            <span style={{ fontSize: 22 }}>📷</span>
+          </button>
+
+          <div className="side-divider" />
+
+          <div className="side-colors">
+            {COLORS.map((c, idx) => (
+              <button
+                key={c}
+                className={`side-swatch${activeColorIdx === idx ? ' active' : ''}`}
+                style={{ background: c }}
+                onClick={() => pickColor(c, idx)}
+              />
+            ))}
           </div>
         </div>
-      )}
+      </div>
+
+      <div className="draw-sticker-strip-wrap">
+        <div
+          className="draw-sticker-strip"
+          role="group"
+          aria-label={t('drawStickers')}
+          ref={stripRef}
+          onScroll={updateStripScrollState}
+          onPointerDown={handleStripPointerDown}
+          onPointerMove={handleStripPointerMove}
+          onPointerUp={handleStripPointerUp}
+          onPointerCancel={handleStripPointerUp}
+        >
+          {STAMP_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              className={`chip-stamp-sm${activeStamp && activeStamp.id === item.id ? ' active' : ''}`}
+              onClick={() => pickStamp(item)}
+            >
+              {item.kind === 'critter'
+                ? <CritterIcon item={{ slug: item.id, label: item.label, emoji: item.emoji, category: item.cat }} size={80} />
+                : <span style={{ fontSize: 60 }}>{item.id}</span>}
+            </button>
+          ))}
+        </div>
+        {canScrollStrip && <div className="draw-sticker-strip-more" aria-hidden="true" />}
+      </div>
 
       {bgPickerOpen && (
         <div className="sticker-sheet-scrim" onClick={() => setBgPickerOpen(false)}>
