@@ -42,7 +42,7 @@ export default function App() {
     case 'jigsaw': content = <JigsawGame key={sessionKey} />; break;
     case 'draw': content = <DrawGame key={sessionKey} />; break;
     case 'shop': content = <ShopGame key={sessionKey} />; break;
-    case 'pet': content = <PetGame key={sessionKey} onMenu={goHome} />; break;
+    case 'pet': content = <PetGame key={sessionKey} />; break;
     case 'body': content = <BodyGame key={sessionKey} onMenu={goHome} />; break;
     default: content = <Menu onNavigate={navigate} />;
   }
