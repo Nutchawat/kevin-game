@@ -124,6 +124,7 @@ export default function ShopGame() {
 
         <div className="shop-served-badge">🛍️ {served}</div>
 
+        <div className="shop-spacer-top" />
         <div className="shop-queue">
           {customers.map((c) => (
             <ShopCustomer
@@ -136,6 +137,7 @@ export default function ShopGame() {
           ))}
         </div>
 
+        <div className="shop-spacer-mid" />
         <div className="shop-shelf">
           {shelf.map((item, idx) => (
             <div key={idx} className="shelf-slot">
@@ -148,6 +150,7 @@ export default function ShopGame() {
             </div>
           ))}
         </div>
+        <div className="shop-spacer-bottom" />
       </div>
       <p className="shop-hint">{t('shopHint')}</p>
     </div>

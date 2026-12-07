@@ -130,6 +130,22 @@ button{font-family:inherit;}
   padding:6px 18px 22px;
   -webkit-overflow-scrolling:touch;
 }
+/* On an actual phone the framed "device mockup" look wastes the edges and
+   lets the body's sky gradient show around it — go full-bleed instead, so
+   the stage background image fills the whole screen, and push the
+   top bar / content clear of the notch and home indicator. The framed look
+   stays for wider (tablet/desktop) windows. */
+@media (max-width: 500px){
+  .world{padding:0;}
+  .world::before,.world::after{display:none;}
+  .stage{
+    width:100%;
+    height:100vh; height:100dvh;
+    border-radius:0; border:none; box-shadow:none;
+  }
+  .topbar{padding-top:calc(env(safe-area-inset-top) + 10px);}
+  .app{padding-bottom:calc(env(safe-area-inset-bottom) + 12px);}
+}
 .icon-inline{width:1em; height:1em; vertical-align:-0.15em;}
 
 /* ---------- buttons ---------- */
@@ -212,9 +228,15 @@ button{font-family:inherit;}
 /* ---------- memory match ---------- */
 .match-grid{
   display:grid;
-  grid-template-columns:repeat(3, 1fr);
+  /* minmax(0,1fr), not plain 1fr: 1fr can't shrink below its content's
+     min width, so a face-up card's picture used to widen its column and
+     push the whole grid off-screen. */
+  grid-template-columns:repeat(3, minmax(0, 1fr));
   gap:10px;
-  margin-top:10px;
+  margin:10px auto 0;
+  /* Also cap the width by the screen height so 4 rows of square cards plus
+     the turn row below still fit on short screens without scrolling. */
+  max-width:max(240px, calc((100dvh - 250px) * .75));
 }
 /* Whose turn it is, filling the space below the cards — the active player
    pops forward and glows, the waiting one steps back and fades. */
@@ -224,6 +246,7 @@ button{font-family:inherit;}
 .match-turn-player.active .tile-portrait{box-shadow:0 0 0 4px var(--sun-dark), 0 6px 14px rgba(74,90,85,.22);}
 .mcard{
   aspect-ratio:1/1;
+  min-width:0; padding:0; overflow:hidden;
   border-radius:18px;
   border:none;
   background:linear-gradient(160deg,#9BEAC7,var(--jungle));
@@ -239,6 +262,8 @@ button{font-family:inherit;}
 .mcard.flipped{background:var(--card); box-shadow:0 3px 0 rgba(74,90,85,.08) inset;}
 .mcard.matched{background:linear-gradient(160deg,#FFF0C9,var(--sun)); animation:pop .35s ease;}
 .mcard svg{width:60%; height:60%;}
+/* The face-up picture scales with the card instead of its fixed pixel size. */
+.mcard img:not(.mcard-back){width:78%; height:78%; object-fit:contain;}
 @keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.14)}100%{transform:scale(1)}}
 .mcard.wrong{animation:shake .4s ease;}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
@@ -428,7 +453,19 @@ button{font-family:inherit;}
 .shop-bg-wrap{
   position:relative; flex:1 1 auto; min-height:0; border-radius:20px; overflow:hidden;
   box-shadow:0 4px 0 rgba(74,90,85,.13); background:var(--paper);
+  /* A size container so the queue/shelf below can scale with the scene's
+     real height (cqh) — they used to be fixed px at fixed % offsets, so on
+     any screen shorter than the one they were tuned on the shelf slid up
+     over the customers. */
+  container-type:size;
+  display:flex; flex-direction:column;
 }
+/* Queue and shelf now stack in normal flow, separated by spacers that
+   SHRINK first when space is tight (flex-shrink, min-height:0) — so the
+   two can never overlap; they just move closer together. */
+.shop-spacer-top{flex:0 1 21cqh; min-height:0;}
+.shop-spacer-mid{flex:1 1 0; min-height:6px;}
+.shop-spacer-bottom{flex:0 1 6cqh; min-height:0;}
 .shop-bg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top; display:block;}
 .shop-served-badge{
   position:absolute; top:10px; right:10px; z-index:5;
@@ -436,11 +473,12 @@ button{font-family:inherit;}
   font-weight:700; font-size:14px; color:var(--ink); box-shadow:0 4px 0 rgba(74,90,85,.13);
 }
 .shop-queue{
-  position:absolute; left:0; right:0; top:21%; z-index:2;
+  position:relative; flex:0 0 auto; z-index:2;
   display:grid; grid-template-columns:repeat(3, 1fr); row-gap:6px; column-gap:2px;
   justify-items:center; padding:0 6px;
 }
 .shop-customer{display:flex; flex-direction:column; align-items:center; position:relative;}
+.shop-customer > img{width:min(78px, 12cqh); height:min(78px, 12cqh);}
 .shop-customer.wrong{animation:shake .35s ease;}
 .shop-customer.checkout{animation:moneyBounce .5s ease;}
 @keyframes moneyBounce{
@@ -456,12 +494,12 @@ button{font-family:inherit;}
   position:relative;
   background:#fff;
   border-radius:50% 50% 46% 46% / 62% 62% 38% 38%;
-  padding:8px 10px;
+  padding:min(8px, 1.3cqh) 10px;
   box-shadow:0 6px 14px rgba(74,90,85,.14);
   display:flex; align-items:center; justify-content:center; gap:4px;
   margin-bottom:4px;
 }
-.thought-bubble-emoji{position:relative; font-size:28px; line-height:1;}
+.thought-bubble-emoji{position:relative; font-size:min(28px, 4.6cqh); line-height:1;}
 .thought-bubble-emoji.filled{opacity:.5;}
 .want-check{
   position:absolute; top:-7px; right:-7px; font-size:15px; line-height:1;
@@ -475,9 +513,10 @@ button{font-family:inherit;}
    to track "is this item still available"; every customer's want is always
    drawn from this same set. */
 .shop-shelf{
-  position:absolute; left:0; right:0; bottom:6%; z-index:3;
-  display:grid; grid-template-columns:repeat(4, 70px); grid-auto-rows:70px;
-  justify-content:center; gap:7px;
+  --cell:min(70px, 11cqh);
+  position:relative; flex:0 0 auto; z-index:3;
+  display:grid; grid-template-columns:repeat(4, var(--cell)); grid-auto-rows:var(--cell);
+  justify-content:center; gap:min(7px, 1.2cqh);
 }
 .shop-hint{flex:0 0 auto; margin:0; text-align:center; font-weight:600; font-size:13px; color:var(--ink);}
 /* The slot is the fixed tray/plate — it stays put while only the food
@@ -488,7 +527,7 @@ button{font-family:inherit;}
   display:flex; align-items:center; justify-content:center;
 }
 .shelf-item{
-  border:none; background:none; font-size:38px; cursor:grab; line-height:1;
+  border:none; background:none; font-size:calc(var(--cell) * .54); cursor:grab; line-height:1;
   touch-action:none; position:relative; will-change:transform;
   display:flex; align-items:center; justify-content:center;
 }
@@ -505,22 +544,143 @@ button{font-family:inherit;}
    as usual since there's a lot more of it. */
 .pet-hatch-wrap{flex:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;}
 .pet-hatch{cursor:pointer; border:none; background:none; padding:0;}
-/* Keeps the hatched pet landing at roughly the same spot the egg was
-   centered at (rather than jumping to the top): a spacer sized as a
-   fraction of the full available height, tuned to match .pet-hatch-wrap's
-   centering above, with everything else stacking normally below it. */
+/* Hatched layout, top to bottom: care gauges, the pet (takes whatever
+   height is left and scales to it), the active tab's panel, the tab bar.
+   Everything is sized so it fits one screen with no scrolling. */
 .pet-hatched-wrap{
-  flex:1; width:100%; min-height:0; overflow-y:auto;
-  display:flex; flex-direction:column; align-items:center; gap:10px;
+  flex:1; width:100%; min-height:0;
+  display:flex; flex-direction:column; align-items:stretch; gap:8px;
 }
-.pet-hatched-spacer{flex:0 0 auto; height:32%;}
-.pet-avatar{display:flex; align-items:center; justify-content:center;}
-.pet-feed-section{width:100%; display:flex; flex-direction:column; align-items:center; gap:6px;}
-.pet-feed-row{display:flex; gap:8px; justify-content:center; flex-wrap:wrap;}
+.pet-gauges{flex:0 0 auto; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px;}
+.pet-gauge{
+  display:flex; align-items:center; gap:4px; padding:5px 7px; border-radius:14px;
+  background:rgba(255,255,255,.75); box-shadow:0 3px 0 rgba(74,90,85,.1);
+}
+.pet-gauge-em{font-size:17px; line-height:1; flex:0 0 auto;}
+.pet-gauge-bar{flex:1; height:10px; border-radius:99px; background:rgba(74,90,85,.14); overflow:hidden;}
+.pet-gauge-fill{display:block; height:100%; border-radius:99px; transition:width .4s ease;}
+.pet-gauge-fill.full{background:linear-gradient(90deg,#FFC2B4,#F5987F);}
+.pet-gauge-fill.energy{background:linear-gradient(90deg,#FFE9A8,#FFB648);}
+.pet-gauge-fill.happy{background:linear-gradient(90deg,#FFD9E6,#F08FB5);}
+.pet-gauge-fill.clean{background:linear-gradient(90deg,#BFE8FA,#5BB8E3);}
+.pet-gauge.low{animation:gaugeLow 1.2s ease-in-out infinite;}
+.pet-gauge.low .pet-gauge-em{animation:shake .6s ease infinite;}
+@keyframes gaugeLow{0%,100%{background:rgba(255,255,255,.75);} 50%{background:rgba(255,205,195,.95);}}
+.pet-gauge.full{box-shadow:0 0 0 2px var(--sun-dark), 0 3px 0 rgba(74,90,85,.1);}
+
+/* A size container, so the pet scales with however much height is left. */
+.pet-zone{
+  flex:1 1 auto; min-height:0; position:relative; container-type:size;
+  display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px;
+}
+.pet-body{
+  position:relative; line-height:0; user-select:none; -webkit-user-select:none;
+  animation:petIdle 2.4s ease-in-out infinite; transform-origin:50% 100%;
+}
+.pet-body img{width:min(210px, 74cqh, 74cqw); height:min(210px, 74cqh, 74cqw); pointer-events:none;}
+@keyframes petIdle{0%,100%{transform:translateY(0);} 50%{transform:translateY(-4px);}}
+/* Low strength: droopier, greyer, slower breathing. */
+.pet-body.tired{animation:petTired 4s ease-in-out infinite; filter:saturate(.65);}
+@keyframes petTired{0%,100%{transform:scale(1,.95);} 50%{transform:scale(1.01,.93);}}
+.pet-body.pet-anim-jump{animation:petJump .8s ease;}
+@keyframes petJump{0%,100%{transform:translateY(0) scale(1);} 15%{transform:scale(1.08,.9);} 45%{transform:translateY(-34px) scale(.96,1.06);} 75%{transform:translateY(0) scale(1.06,.94);}}
+.pet-body.pet-anim-hop{animation:petHop .8s ease;}
+@keyframes petHop{0%,50%,100%{transform:translateY(0);} 25%,75%{transform:translateY(-16px);}}
+.pet-body.pet-anim-wiggle{animation:petWiggle .8s ease;}
+@keyframes petWiggle{0%,100%{transform:rotate(0);} 20%{transform:rotate(-9deg);} 40%{transform:rotate(9deg);} 60%{transform:rotate(-7deg);} 80%{transform:rotate(7deg);}}
+.pet-body.pet-anim-float{animation:petFloat .9s ease;}
+@keyframes petFloat{0%,100%{transform:translateY(0);} 50%{transform:translateY(-22px) rotate(-4deg);}}
+.pet-body.pet-anim-run{animation:petRun .8s ease;}
+@keyframes petRun{0%,100%{transform:translateX(0);} 25%{transform:translateX(-26px) rotate(-5deg);} 75%{transform:translateX(26px) rotate(5deg);}}
+.pet-body.pet-anim-squish{animation:petSquish .7s ease;}
+@keyframes petSquish{0%,100%{transform:scale(1);} 35%{transform:scale(1.12,.88);} 65%{transform:scale(.95,1.06);}}
+.pet-body.pet-anim-nod{animation:petNod .8s ease;}
+@keyframes petNod{0%,100%{transform:rotate(0);} 30%,70%{transform:rotate(4deg) translateY(3px);} 50%{transform:rotate(-2deg);}}
+.pet-body.pet-anim-sway{animation:petSway .9s ease;}
+@keyframes petSway{0%,100%{transform:rotate(0);} 33%{transform:rotate(-6deg);} 66%{transform:rotate(6deg);}}
+.pet-body.pet-anim-chomp{animation:petChomp .5s ease;}
+@keyframes petChomp{0%,100%{transform:scale(1);} 30%,70%{transform:scale(1.06,.94);} 50%{transform:scale(.97,1.03);}}
+.pet-body.pet-anim-shake{animation:shake .45s ease;}
+
+/* Speech bubble beside the pet's head — status ("getting tired…") or a
+   short reaction ("I'm full!"). */
+.pet-say{
+  position:absolute; left:62%; bottom:86%; z-index:6; white-space:nowrap; line-height:1.2;
+  background:#fff; border-radius:16px; padding:6px 11px; font-weight:600; font-size:14px; color:var(--ink);
+  box-shadow:0 4px 12px rgba(74,90,85,.18); animation:pop .3s ease; pointer-events:none;
+}
+.pet-say::after{
+  content:""; position:absolute; left:14px; bottom:-6px; width:12px; height:12px; background:#fff;
+  transform:rotate(45deg); border-radius:2px;
+}
+
+/* ---- bath ---- */
+.pet-dirt{
+  position:absolute; z-index:1; width:17%; aspect-ratio:1/1; transform:translate(-50%,-50%) rotate(var(--rot));
+  border-radius:46% 54% 42% 58% / 52% 40% 60% 48%; pointer-events:none;
+  background:
+    radial-gradient(circle at 70% 30%, rgba(120,86,52,.85) 0 18%, transparent 19%),
+    radial-gradient(circle at 40% 55%, rgba(110,78,46,.8) 0 46%, transparent 48%),
+    radial-gradient(circle at 22% 80%, rgba(120,86,52,.7) 0 12%, transparent 13%);
+  transition:opacity .1s linear;
+}
+.pet-bubble{
+  position:absolute; z-index:2; aspect-ratio:1/1; transform:translate(-50%,-50%); border-radius:50%;
+  pointer-events:none; animation:bubbleIn .25s ease;
+  background:radial-gradient(circle at 32% 30%, #fff 0 16%, rgba(255,255,255,.85) 17% 34%, rgba(226,244,255,.7) 70%, rgba(190,226,250,.75) 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.95), 0 1px 3px rgba(74,90,85,.12);
+}
+@keyframes bubbleIn{from{transform:translate(-50%,-50%) scale(.2); opacity:0;} to{transform:translate(-50%,-50%) scale(1); opacity:1;}}
+/* Wet: darker, glossier fur plus a few drips running down. */
+.pet-body.wet img{filter:saturate(1.3) brightness(.88) contrast(1.06) drop-shadow(0 0 6px rgba(120,200,240,.6));}
+.pet-wet{position:absolute; inset:0; z-index:3; pointer-events:none;}
+.pet-drip{position:absolute; font-size:16px; line-height:1; animation:drip 1.4s ease-in infinite;}
+.pet-drip.d1{left:30%; top:40%;}
+.pet-drip.d2{left:64%; top:34%; animation-delay:.5s;}
+.pet-drip.d3{left:48%; top:58%; animation-delay:.9s;}
+.pet-drip.d4{left:40%; top:28%; animation-delay:.25s;}
+.pet-drip.d5{left:72%; top:56%; animation-delay:.7s;}
+@keyframes drip{0%{transform:translateY(0); opacity:0;} 15%{opacity:1;} 100%{transform:translateY(34px); opacity:0;}}
+.pet-tool-cursor{
+  position:absolute; z-index:5; transform:translate(-50%,-60%) rotate(-12deg); font-size:36px; line-height:1;
+  pointer-events:none; filter:drop-shadow(0 4px 6px rgba(74,90,85,.3));
+}
+/* A striped bath towel, drawn in CSS (there's no towel emoji). */
+.towel-icon{
+  display:inline-block; width:40px; height:28px; border-radius:8px;
+  background:repeating-linear-gradient(90deg, #FFB3C7 0 7px, #FFE3EC 7px 11px);
+  box-shadow:inset 0 -5px 0 rgba(255,255,255,.7), 0 2px 0 rgba(74,90,85,.15);
+}
+.pet-zone.bathing{touch-action:none; cursor:crosshair; user-select:none; -webkit-user-select:none;}
+/* Shower follows the finger: the container sits AT the pressed point, the
+   head floats above it and the drops fall from the head down onto it. */
+.pet-shower{position:absolute; z-index:6; width:0; height:0; pointer-events:none;}
+.pet-shower-head{
+  position:absolute; left:0; top:-92px; transform:translateX(-50%) rotate(-45deg);
+  font-size:40px; line-height:1; filter:drop-shadow(0 4px 6px rgba(74,90,85,.3));
+}
+.pet-drop{
+  position:absolute; top:-58px; width:5px; height:20px; margin-left:-2px; border-radius:5px;
+  background:linear-gradient(180deg, rgba(90,190,240,.2), #2E9BD6 55%, #FFFFFF);
+  box-shadow:0 0 5px rgba(46,155,214,.7);
+  animation:waterFall .45s linear infinite;
+}
+@keyframes waterFall{from{transform:translateY(0); opacity:.95;} to{transform:translateY(60px); opacity:.35;}}
+.pet-splash{
+  position:absolute; left:0; top:0; width:56px; height:22px; transform:translate(-50%,-30%); border-radius:50%;
+  background:radial-gradient(ellipse at center, rgba(150,215,245,.75), rgba(150,215,245,0) 70%);
+  animation:splash .35s ease-in-out infinite alternate;
+}
+@keyframes splash{from{transform:translate(-50%,-30%) scale(.85);} to{transform:translate(-50%,-30%) scale(1.1);}}
+.pet-bath-hint{margin:6px 0 0; text-align:center; font-size:13px; font-weight:600; color:var(--ink); text-shadow:0 1px 2px rgba(255,255,255,.9);}
+
+/* ---- bottom panel + tabs ---- */
+.pet-panel{flex:0 0 auto; height:126px; display:flex; flex-direction:column; justify-content:center;}
+.pet-feed-row{display:flex; gap:6px; justify-content:center; flex-wrap:nowrap; width:100%;}
 /* The slot is the fixed bowl — it stays put while only the food glyph
    inside (.feed-chip) lifts and follows the drag. */
 .feed-slot{
-  width:56px; height:56px; border-radius:16px; background:var(--card);
+  flex:0 1 54px; min-width:0; aspect-ratio:1/1; border-radius:16px; background:var(--card);
   box-shadow:0 4px 0 rgba(74,90,85,.13); position:relative;
   display:flex; align-items:center; justify-content:center;
 }
@@ -528,29 +688,38 @@ button{font-family:inherit;}
   border:none; background:none; cursor:grab; touch-action:none;
   display:flex; align-items:center; justify-content:center; position:relative; will-change:transform;
 }
-.pet-feed-caption{
-  display:flex; align-items:center; gap:6px; font-weight:600; font-size:13px; color:var(--ink);
+.pet-activity-grid{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:7px;}
+.pet-activity{
+  height:56px; border:none; border-radius:16px; cursor:pointer; color:var(--ink);
+  display:flex; align-items:center; justify-content:center; gap:5px; padding:0 6px;
+  box-shadow:0 4px 0 rgba(74,90,85,.14); font-weight:600; font-size:13px; line-height:1.15;
 }
-.pet-feed-caption .em{font-size:22px;}
-.pet-feed-caption .dots{display:flex; gap:3px;}
-.pet-feed-caption .dots span{width:7px; height:7px; border-radius:50%; background:rgba(74,90,85,.2);}
-.pet-feed-caption .dots span.on{background:var(--coral-dark);}
-.pet-actions{display:flex; gap:14px; justify-content:center; margin-top:4px; flex-wrap:nowrap;}
-.pet-action{
-  flex:0 0 auto; width:110px; height:110px;
-  border:none; border-radius:24px; padding:12px 6px; color:var(--ink);
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
-  box-shadow:0 5px 0 rgba(74,90,85,.16); cursor:pointer; font-weight:600; font-size:14px;
+.pet-activity:active, .pet-bath-tool:active, .pet-tab:active{transform:translateY(3px); box-shadow:none;}
+.pet-activity .em{font-size:24px; line-height:1; flex:0 0 auto;}
+.pet-activity .lbl{min-width:0; text-align:left;}
+.pet-activity.play{background:linear-gradient(160deg,#DDF4FF,#AEE0F5);}
+.pet-activity.love{background:linear-gradient(160deg,#FFE6EE,#F7BFD3);}
+.pet-bath-tools{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px;}
+.pet-bath-tool{
+  height:84px; border:none; border-radius:20px; cursor:pointer; color:var(--ink);
+  background:linear-gradient(160deg,#F2FBFF,#CDEBF8); box-shadow:0 4px 0 rgba(74,90,85,.14);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  font-weight:600; font-size:13px; line-height:1.15; padding:6px;
+  touch-action:none; user-select:none; -webkit-user-select:none;
 }
-.pet-action .em{font-size:40px;}
-.pet-action .dots{display:flex; gap:3px;}
-.pet-action .dots span{width:7px; height:7px; border-radius:50%; background:rgba(74,90,85,.2);}
-.pet-action .dots span.on{background:var(--ink);}
-.pet-action.done{opacity:.55;}
-.pet-action.play{background:linear-gradient(160deg,#BEEBFF,var(--sky-bottom));}
-.pet-action.hug{background:linear-gradient(160deg,#FFD9E6,#F0AFC9);}
+.pet-bath-tool .em{font-size:34px; line-height:1; height:34px; display:flex; align-items:center;}
+.pet-bath-tool.active{outline:4px solid var(--sun-dark);}
+.pet-tabs{flex:0 0 auto; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px;}
+.pet-tab{
+  height:54px; border:none; border-radius:16px; cursor:pointer; color:var(--ink);
+  background:rgba(255,255,255,.75); box-shadow:0 4px 0 rgba(74,90,85,.13);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  font-weight:600; font-size:12px; line-height:1.1; padding:0 2px;
+}
+.pet-tab .em{font-size:22px; line-height:1;}
+.pet-tab.active{background:linear-gradient(160deg,#FFF0C9,var(--sun)); outline:3px solid var(--sun-dark);}
 .floaty{
-  position:absolute; font-size:26px; pointer-events:none;
+  position:absolute; z-index:30; font-size:26px; pointer-events:none;
   animation:floatUp 1s ease forwards;
 }
 @keyframes floatUp{

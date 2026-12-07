@@ -79,7 +79,6 @@ export default function DrawGame() {
   const lineWidthRef = useRef(BRUSH_SIZES[2].width);
   const stampSizeRef = useRef(BRUSH_SIZES[2].stamp);
   const stampRef = useRef(null); // the currently armed sticker item, for the next single tap
-  const stampImagesRef = useRef({}); // url -> preloaded Image, used only when flattening for save
   const backgroundImagesRef = useRef({}); // id -> preloaded Image
   const backgroundIdRef = useRef(null);
   const drawingRef = useRef(false);
@@ -151,20 +150,6 @@ export default function DrawGame() {
     window.addEventListener('resize', updateStripScrollState);
     return () => window.removeEventListener('resize', updateStripScrollState);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Preload every sticker image once so saving the drawing can flatten
-  // stickers onto the export canvas without waiting on an <img> load.
-  useEffect(() => {
-    STAMP_ITEMS.forEach((item) => {
-      if (item.kind !== 'critter') return;
-      const url = getImage(item.cat, item.id);
-      if (url && !stampImagesRef.current[url]) {
-        const img = new Image();
-        img.src = url;
-        stampImagesRef.current[url] = img;
-      }
-    });
   }, []);
 
   // Preload every background once so switching (or the initial draw) never
@@ -428,54 +413,6 @@ export default function DrawGame() {
     setBgPickerOpen(false);
   }
 
-  // Flattens the scene + drawing layers + placed stickers into one image and
-  // saves it straight to the device. Deliberately NOT using the OS share
-  // sheet: it interrupts a child mid-play, and on mobile it can resize the
-  // viewport (browser chrome hiding/showing), which used to spuriously
-  // trigger the resize-driven resetBoard above and wipe the drawing.
-  function saveDrawing() {
-    ensureAudio(); sfxTap();
-    const bg = bgCanvasRef.current;
-    const fg = canvasRef.current;
-    if (!bg || !fg) return;
-    const dpr = window.devicePixelRatio || 1;
-    const out = document.createElement('canvas');
-    out.width = fg.width;
-    out.height = fg.height;
-    const ctx = out.getContext('2d');
-    ctx.drawImage(bg, 0, 0, out.width, out.height);
-    ctx.drawImage(fg, 0, 0, out.width, out.height);
-    // Stickers are stored in CSS-pixel coordinates (matching the live,
-    // dpr-transformed canvas), so scale by dpr before drawing them onto
-    // this untransformed, device-pixel-sized export canvas.
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    stickers.forEach((s) => {
-      const url = s.kind === 'critter' ? getImage(s.cat, s.id) : null;
-      const img = url && stampImagesRef.current[url];
-      if (img && img.complete && img.naturalWidth > 0) {
-        ctx.drawImage(img, s.x - s.size / 2, s.y - s.size / 2, s.size, s.size);
-      } else {
-        ctx.font = `${s.size}px serif`;
-        ctx.fillText(s.emoji || s.id, s.x, s.y);
-      }
-    });
-    ctx.restore();
-    out.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'my-drawing.png';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }, 'image/png');
-  }
-
   return (
     <div className="draw-page">
       <div className="draw-main">
@@ -539,9 +476,6 @@ export default function DrawGame() {
 
           <button className="side-btn" onClick={undo} aria-label={t('drawUndo')}>
             <span style={{ fontSize: 22 }}>↩️</span>
-          </button>
-          <button className="side-btn" onClick={saveDrawing} aria-label={t('drawSave')}>
-            <span style={{ fontSize: 22 }}>📷</span>
           </button>
 
           <div className="side-divider" />
